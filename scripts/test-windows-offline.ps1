@@ -80,7 +80,7 @@ public static class PetWindows {
         } until ($marks -ge 3 -or [DateTime]::UtcNow -ge $deadline)
         if ($probeServer.Pending()) { throw 'Out-of-origin request reached the probe server' }
         if ($marks -lt 3) { throw "WebView verification stopped at stage $marks (expected 3)" }
-        Write-Host 'Production WebView policy passed: real desktop canvas pixels, three separate support legs during tail contact, and zero connections to the probe server.'
+        Write-Host 'Production WebView policy passed: real desktop canvas pixels, separate legs during tail contact, two seated socks, and zero connections to the probe server.'
     }
     Write-Host 'Windows x64 startup passed. Pet window visible, MCP and OBS active on loopback.'
 } finally {

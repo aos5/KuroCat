@@ -1,3 +1,4 @@
+import { drawYuanbaoRestLeg } from '../yuanbaoSeated';
 import { rigIds } from './cast';
 import { acquirePooledCanvas } from './canvasPool.js';
 
@@ -14,6 +15,7 @@ export async function prepareSeat(
   image: (path: string) => Promise<HTMLImageElement>,
   layout: Promise<SeatLayout>,
   slot: 0 | 1 = 0,
+  yuanbao = false,
 ) {
   const [coat, coverage, paws, { regions, patches }] = await Promise.all([
     image('seats/' + id + '.webp'), image('seats/coverage.webp'), image('seats/tucked.webp'), layout,
@@ -36,10 +38,17 @@ export async function prepareSeat(
   seated.drawImage(body, 0, 0);
   const width = paws.width / rigIds.length;
   const sourceX = rigIds.indexOf(id) * width;
-  seated.drawImage(paws, sourceX, 0, width, paws.height, 422, 529, width, paws.height);
+  if (yuanbao) {
+    for (const side of [-1, 1] as const) {
+      drawYuanbaoRestLeg(seated, side, 501, 332, 501, 560, 208);
+    }
+  } else {
+    seated.drawImage(paws, sourceX, 0, width, paws.height, 422, 529, width, paws.height);
+  }
   function drawLiftingPaw(ctx: CanvasRenderingContext2D, progress: number) {
     // On the first two rise cels the far toes are still in front of the belly.
     // The rising chest foreshortens the pad before the standing legs take over.
+    if (yuanbao) return; // The standing exposure supplies the next set of toes.
     const lift = progress * progress * (3 - 2 * progress);
     const w = width * (1 - .43 * lift), h = paws.height * (1 - lift);
     ctx.drawImage(paws, sourceX, 0, width, paws.height,

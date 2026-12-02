@@ -7,6 +7,7 @@ import {
   formatBubbleForVk,
   resolveKeyByVk,
 } from './keyboardLayout';
+import { drawYuanbaoRestLeg } from './yuanbaoSeated';
 import { macbookFinishes } from './macbookFinish';
 import { paintMacBookLegend } from './macbookLegend';
 import {
@@ -8082,7 +8083,10 @@ export class KuroCatEngine {
         const innerTopX = topSp.x + sign * 6.5;
         const innerBotX = botSp.x + sign * 9.5;
 
-        if (this.customSkin) {
+        if (this.customSkin?.id === 'xiaoyuanbao') {
+          const chest = this.spinePoint(0.56, breath);
+          drawYuanbaoRestLeg(ctx, sign, chest.x, chest.y, botSp.x, botSp.y + 3, 100);
+        } else if (this.customSkin) {
           this.drawCustomIdleLegDetails(ctx, this.customSkin, paw, topSp, midSp, botSp, sign, outerTopX, outerBotX, innerTopX, innerBotX);
         } else {
           // Signature warm taupe-brown oval leg patch on viewer's RIGHT seated front leg (1:1 match to user's real Ragdoll!)
@@ -8646,8 +8650,8 @@ export class KuroCatEngine {
         ctx.quadraticCurveTo(0, 23, 35, 19);
         ctx.restore();
         const cx = bibSp.x + purrShift;
-        ctx.bezierCurveTo(cx + 45, midTorso.y - 42, cx + 50, bibSp.y + 35, cx + 24, basePt.y);
-        ctx.quadraticCurveTo(cx, basePt.y + 12, cx - 23, basePt.y);
+        ctx.bezierCurveTo(cx + 45, midTorso.y - 42, cx + 43, bibSp.y + 25, cx + 13, basePt.y - 9);
+        ctx.quadraticCurveTo(cx, basePt.y - 5, cx - 13, basePt.y - 9);
         ctx.bezierCurveTo(cx - 51, bibSp.y + 26, cx - 40, midTorso.y - 49,
           hcx - 36 * Math.cos(this.headTilt) - 19 * Math.sin(this.headTilt),
           hcy - 36 * Math.sin(this.headTilt) + 19 * Math.cos(this.headTilt));

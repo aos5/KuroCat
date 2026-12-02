@@ -700,7 +700,7 @@ export class FurShaderSystem {
             float ang = abs(atan(p.x, p.z));
             if (uBib > 0.01 || uTuxedo > 0.01 || uCalico > 0.01) {
               float bibW = mix(0.46, 0.74, smoothstep(0.45, 1.35, p.y));
-              bibW += 0.21 * uYuanbaoCoat;
+              bibW += mix(-0.20, 0.21, smoothstep(0.16, 0.80, p.y)) * uYuanbaoCoat;
               bib = (1.0 - smoothstep(bibW * 0.88, bibW, ang)) * (1.0 - smoothstep(1.30, 1.48, p.y));
               light = max(light, bib * max(uBib, uTuxedo));
             }
@@ -770,10 +770,17 @@ export class FurShaderSystem {
             float forelegBars = smoothstep(0.12, 0.94, cos(vAlong * 39.0 + normalize(vNormal).z * 1.6));
             dark = max(dark, 0.56 * forelegBars * smoothstep(0.06, 0.15, vAlong));
             #ifdef LEFT
-              light = smoothstep(0.58, 0.63, vAlong);
+              float inward = normalize(vNormal).x;
+              float cuff = 0.57;
             #else
-              light = smoothstep(0.39, 0.44, vAlong);
+              float inward = -normalize(vNormal).x;
+              float cuff = 0.50;
             #endif
+            // The pale inner forearm and dark outer patch wrap around the limb.
+            cuff -= 0.15 * inward;
+            float shoulder = 1.0 - smoothstep(0.13, 0.38, vAlong);
+            light = max(smoothstep(cuff - 0.05, cuff + 0.055, vAlong),
+                        max(0.78 * shoulder, 0.45 * smoothstep(0.05, 0.83, inward)));
           }
           // Siamese (uPoints && !uTuxedo): smooth toasted-cream flank -> chocolate stockings;
           // Ragdoll (uPoints && uTuxedo): snow-white mitten arms + signature warm taupe oval spot on viewer's RIGHT forearm!
@@ -929,6 +936,23 @@ export class FurShaderSystem {
         #endif
         #ifdef EAR
           keyLit = mix(keyLit, 0.56, 0.48);
+        #endif
+
+        #ifdef CAT_BODY
+          // Recess the lower bib behind the two forward-standing white socks.
+          float underChest = uYuanbaoCoat * bib * (1.0 - smoothstep(0.18, 0.96, p.y));
+          col *= mix(vec3(1.0), vec3(0.54, 0.51, 0.46), underChest);
+        #endif
+        #if defined(ARM) || defined(PAW)
+          if (uYuanbaoCoat > 0.5) {
+            float rimShadow = 0.24 * (1.0 - ndv) + 0.10 * (1.0 - max(0.0, keyLit));
+            col *= 1.0 - rimShadow;
+            #ifdef PAW
+              float toes = (1.0 - smoothstep(0.02, 0.09, abs(abs(p.x) - 0.32)))
+                         * smoothstep(0.65, 0.93, p.z);
+              col *= 1.0 - 0.28 * toes;
+            #endif
+          }
         #endif
 
         if (uIsDarkFur > 0.5) {

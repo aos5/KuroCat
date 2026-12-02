@@ -3204,6 +3204,23 @@ export class KuroCatEngine3D {
     );
   }
 
+  private seatedPawLocal(side: number, sleep = 0): THREE.Vector3 {
+    // Xiaoyuanbao plants both white forepaws just ahead of the belly, close together.
+    if (this.currentSkin?.id === 'xiaoyuanbao') {
+      return this.tmpPawLocal.set(side * 0.145, 0.255 - sleep * 0.025, 0.72);
+    }
+    return this.tmpPawLocal.set(side * 0.24, 0.16 - sleep * 0.06, 0.54);
+  }
+
+  private seatedShoulder(base: THREE.Vector3, side: number, tuck: number, out: THREE.Vector3): void {
+    if (this.currentSkin?.id === 'xiaoyuanbao') {
+      this.tmpPawLocal.set(side * 0.37, 1.03, 0.43).lerp(base, 1 - tuck);
+      this.attachLocal(this.tmpPawLocal, out);
+    } else {
+      this.attachLocal(base, out);
+    }
+  }
+
   /** Snaps the live seated cat (body deform, head, ears, eyes, arms, tail) into its neutral idle rest pose. */
   private resetSeatedRestPose(): void {
     this.catRoot.position.copy(this.homePos);
@@ -3262,15 +3279,18 @@ export class KuroCatEngine3D {
     this.catRoot.updateMatrixWorld(true);
     for (const arm of this.arms) {
       const pawTrack = arm.s < 0 ? this.paws.L : this.paws.R;
-      this.tmpPawLocal.set(arm.s * 0.24, 0.16, 0.54);
-      this.attachLocal(this.tmpPawLocal, pawTrack.pos);
+      this.attachLocal(this.seatedPawLocal(arm.s), pawTrack.pos);
       pawTrack.last.copy(pawTrack.pos);
       pawTrack.spring.x.copy(pawTrack.pos);
       pawTrack.spring.v.set(0, 0, 0);
-      this.attachLocal(arm.shoulderLocal, arm.shoulder);
+      this.seatedShoulder(arm.shoulderLocal, arm.s, 1, arm.shoulder);
       arm.hand.copy(pawTrack.pos);
       arm.c1.copy(arm.shoulder).lerp(arm.hand, 0.36);
       arm.c2.copy(arm.shoulder).lerp(arm.hand, 0.72);
+      if (this.currentSkin?.id === 'xiaoyuanbao') {
+        arm.c1.z += 0.12;
+        arm.c2.z += 0.09;
+      }
       arm.limb.update(
         (uu, out) => {
           const m = 1 - uu;
@@ -3285,7 +3305,11 @@ export class KuroCatEngine3D {
         (uu) => mix(0.118, 0.082, smoothstep(0.0, 0.88, uu)) * mix(1.0, 0.76, 1 - uu * 0.4),
       );
       arm.paw.position.set(arm.hand.x, arm.hand.y - 0.010, arm.hand.z + 0.014);
-      arm.paw.scale.set(0.120, 0.078, 0.112);
+      if (this.currentSkin?.id === 'xiaoyuanbao') {
+        arm.paw.scale.set(0.136, 0.087, 0.125);
+      } else {
+        arm.paw.scale.set(0.120, 0.078, 0.112);
+      }
       arm.paw.rotation.set(0, 0, 0);
     }
     for (let i = 0; i < this.tailRestPts.length; i++) {
@@ -6528,8 +6552,7 @@ export class KuroCatEngine3D {
           : 0;
       paw.tuckWeight += (wantTuck - paw.tuckWeight) * approach(wantTuck ? 6.5 : 20, dt);
 
-      this.tmpPawLocal.set(paw.side * 0.24, 0.16 - this.sleepAmt * 0.06, 0.54);
-      const tuckHome = this.attachLocal(this.tmpPawLocal, this.tmpV3);
+      const tuckHome = this.attachLocal(this.seatedPawLocal(paw.side, this.sleepAmt), this.tmpV3);
 
       if (activeForPrivacy) {
         // Lift both plush paws smoothly up over left & right eyes ("捂住眼睛不偷看"!)
@@ -6707,10 +6730,9 @@ export class KuroCatEngine3D {
     const scruffBlend = scruff * peekCalm;
     for (const arm of this.arms) {
       const pawTrack = arm.s < 0 ? this.paws.L : this.paws.R;
-      this.attachLocal(arm.shoulderLocal, arm.shoulder);
-      arm.hand.copy(pawTrack.pos);
-
       const tuck = pawTrack.tuckWeight;
+      this.seatedShoulder(arm.shoulderLocal, arm.s, tuck, arm.shoulder);
+      arm.hand.copy(pawTrack.pos);
       const onMouse = arm.s < 0 && mousing;
       const reach = arm.shoulder.distanceTo(arm.hand);
       const flareScale = (1 - tuck * 0.85) * (1 - scruffBlend * 0.86);
@@ -6736,6 +6758,11 @@ export class KuroCatEngine3D {
           peekCalm,
       );
       arm.c2.copy(arm.shoulder).lerp(arm.hand, 0.72).add(this.tmpArmOff);
+
+      if (this.currentSkin?.id === 'xiaoyuanbao') {
+        arm.c1.z += 0.12 * tuck;
+        arm.c2.z += 0.09 * tuck;
+      }
 
       if (peek > 0.004) {
         // Route the wrist horizontally straight from behind the monitor bezel into the paw so the bezel
@@ -6773,7 +6800,7 @@ export class KuroCatEngine3D {
 
       // Soft sculpted plush paw resting cleanly right behind top edge of keyboard when calm,
       // lifted upright covering both eyes in privacy mode, drooping when scruffed, or gripping screen border!
-      const pawScale = mix(1.0, 0.94, tuck);
+      const pawScale = mix(1.0, this.currentSkin?.id === 'xiaoyuanbao' ? 1.07 : 0.94, tuck);
       arm.paw.position.set(
         arm.hand.x,
         arm.hand.y - 0.010 * peekCalm * (1 - privacyCover) + 0.028 * privacyCover,

@@ -369,7 +369,7 @@ function getSharedSeat(id: CastId, keepIds: ReadonlySet<CastId>): Promise<Prepar
   ready = (async () => {
     const art = createScopedArtLoader(id);
     try {
-      return await prepareSeat(castRig(id), art.load, loadSharedData('seats/layout.json'), slot);
+      return await prepareSeat(castRig(id), art.load, loadSharedData('seats/layout.json'), slot, id === 'xiaoyuanbao');
     } finally {
       art.release();
     }

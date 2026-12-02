@@ -3,7 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { prepareActorScene, flushHandoverWarmCache } from '../src/handoverLite/scene';
 
 const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
-async function checkSideOnContact() {
+async function checkHandoverPoses() {
   const scene = await prepareActorScene('tuxedo', 'xiaoyuanbao');
   try {
     const canvas = document.createElement('canvas');
@@ -27,6 +27,18 @@ async function checkSideOnContact() {
       if (width === 8) legs++;
     }
     if (legs !== 3) throw new Error(`Expected three support legs, found ${legs}`);
+
+    // At the end of the handover each white sock must be visible below its
+    // darker forearm, with the pale chest still visible between the forelegs.
+    ctx.setTransform(1, 0, 0, 1, -260, 0);
+    ctx.clearRect(260, 0, canvas.width, canvas.height);
+    scene.drawGuest(ctx, 6);
+    const red = (x, y) => ctx.getImageData(x - 260, y, 1, 1).data[0];
+    for (const x of [455, 550]) {
+      if (red(x, 420) + 55 > Math.min(red(x, 530), red(500, 420))) {
+        throw new Error('Seated foreleg blends into the bib or its sock');
+      }
+    }
   } finally {
     scene.dispose();
     flushHandoverWarmCache();
@@ -48,7 +60,7 @@ async function probe() {
     if (!painted) await delay(250);
   }
   if (!painted) throw new Error('No painted desktop canvas pixels');
-  await checkSideOnContact();
+  await checkHandoverPoses();
   await mark();
   try {
     const res = await fetch('http://127.0.0.1:27439/privacy-probe', { signal: AbortSignal.timeout(2000) });
