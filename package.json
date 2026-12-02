@@ -10,9 +10,12 @@
     "build:web": "vite build --config vite.web.config.ts && node scripts/postbuild-kurocat-seo.mjs",
     "build:android-web": "vite build --config vite.android.config.ts",
     "preview": "vite preview",
-    "tauri": "tauri",
-    "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build"
+    "tauri": "node scripts/tauri-desktop.mjs",
+    "tauri:dev": "node scripts/tauri-desktop.mjs dev",
+    "tauri:build": "node scripts/tauri-desktop.mjs build",
+    "build:private-web": "tsc && vite build --config private-windows/vite.config.ts",
+    "build:private-windows": "cd private-windows && tauri build --no-bundle",
+    "dev:private-web": "vite --config private-windows/vite.config.ts --port 1421 --strictPort"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.2.0",
