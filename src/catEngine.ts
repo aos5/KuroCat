@@ -8611,6 +8611,29 @@ export class KuroCatEngine {
       }
     }
 
+    if (s.id === 'xiaoyuanbao' && s.stripeColor) {
+      // Broad smoky bars fade into both sides of the charcoal saddle.
+      ctx.save();
+      ctx.translate(midTorso.x + purrShift, midTorso.y);
+      ctx.rotate(torsoTilt);
+      for (const side of [-1, 1]) {
+        const wash = ctx.createLinearGradient(side * 36, 0, side * 78, 0);
+        wash.addColorStop(0, colorWithAlpha(s.stripeColor, 0));
+        wash.addColorStop(0.58, colorWithAlpha(s.stripeColor, 0.54));
+        wash.addColorStop(1, colorWithAlpha(s.stripeColor, 0.18));
+        ctx.fillStyle = wash;
+        for (const y of [-34, -10, 17]) {
+          ctx.beginPath();
+          ctx.moveTo(side * 77, y - 9);
+          ctx.bezierCurveTo(side * 64, y - 7, side * 54, y + 7, side * 37, y + 10);
+          ctx.bezierCurveTo(side * 56, y + 12, side * 66, y + 2, side * 77, y - 1);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
     if (s.bellyBibColor) {
       ctx.fillStyle = s.bellyBibColor;
       ctx.beginPath();
@@ -8734,6 +8757,21 @@ export class KuroCatEngine {
       ctx.fillStyle = s.bellyBibColor;
       ctx.beginPath();
       if (s.id === 'xiaoyuanbao') {
+        // Small charcoal cheek stripes curve out from the lower edge of each eye.
+        ctx.save();
+        ctx.translate(maskShift, 0);
+        ctx.fillStyle = colorWithAlpha(s.stripeColor || s.furSecondaryColor, 0.49);
+        for (const side of [-1, 1]) {
+          for (const y of [0, 7]) {
+            ctx.beginPath();
+            ctx.moveTo(side * 32, y + 4);
+            ctx.quadraticCurveTo(side * 44, y + 3, side * 55, y - 3);
+            ctx.quadraticCurveTo(side * 46, y + 7, side * 32, y + 4);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+        ctx.beginPath();
         // The slim blaze leans slightly over the nose and opens into the white cheeks.
         ctx.moveTo(maskShift + 3, -19);
         ctx.bezierCurveTo(maskShift + 9, -16, maskShift + 4, -1, maskShift + 11, 6);
@@ -9435,6 +9473,21 @@ export class KuroCatEngine {
     }
   }
 
+  private paintYuanbaoSock(gradient: CanvasGradient, skin: ResolvedSkin, side: string): void {
+    const cuff = side === 'left' ? 0.60 : 0.41;
+    const band = blendHex(skin.armColor, skin.stripeColor || skin.furSecondaryColor, 0.56);
+    gradient.addColorStop(0, colorWithAlpha(skin.armColor, 0));
+    gradient.addColorStop(0.07, skin.armColor);
+    for (const center of [0.37, 0.66, 0.89]) {
+      gradient.addColorStop(cuff * (center - 0.09), skin.armColor);
+      gradient.addColorStop(cuff * center, band);
+      gradient.addColorStop(cuff * (center + 0.09), skin.armColor);
+    }
+    gradient.addColorStop(cuff, skin.armColor);
+    gradient.addColorStop(cuff + 0.045, skin.pawColor);
+    gradient.addColorStop(1, skin.pawColor);
+  }
+
   private drawCustomPlumpArm(
     ctx: CanvasRenderingContext2D,
     s: ResolvedSkin,
@@ -9514,12 +9567,7 @@ export class KuroCatEngine {
       armGrad.addColorStop(0.75, colorWithAlpha(s.armColor, 0.56));
       armGrad.addColorStop(1.0, colorWithAlpha(s.pawColor, 0.84));
     } else if (s.id === 'xiaoyuanbao') {
-      const cuff = side === 'left' ? 0.60 : 0.41;
-      armGrad.addColorStop(0, colorWithAlpha(s.armColor, 0));
-      armGrad.addColorStop(0.07, s.armColor);
-      armGrad.addColorStop(cuff, s.armColor);
-      armGrad.addColorStop(cuff + 0.045, s.pawColor);
-      armGrad.addColorStop(1, s.pawColor);
+      this.paintYuanbaoSock(armGrad, s, side);
     } else if (calicoPatchTone) {
       // Calico: upper shoulder flows seamlessly out of the side patch (orange left / charcoal right) into cute white kitten mittens!
       armGrad.addColorStop(0.0, colorWithAlpha(calicoPatchTone, 0.0));
@@ -9684,11 +9732,7 @@ export class KuroCatEngine {
     const contrastingArm = s.armColor.toLowerCase() !== s.furColor.toLowerCase();
     const bentGrad = ctx.createLinearGradient(sh.x, sh.y, cp.x, cp.y);
     if (s.id === 'xiaoyuanbao') {
-      const cuff = paw.side === 'left' ? 0.60 : 0.41;
-      bentGrad.addColorStop(0, s.armColor);
-      bentGrad.addColorStop(cuff, s.armColor);
-      bentGrad.addColorStop(cuff + 0.045, s.pawColor);
-      bentGrad.addColorStop(1, s.pawColor);
+      this.paintYuanbaoSock(bentGrad, s, paw.side);
     } else if (calicoPatchTone) {
       bentGrad.addColorStop(0.0, colorWithAlpha(calicoPatchTone, 0.0));
       bentGrad.addColorStop(0.16, colorWithAlpha(calicoPatchTone, 1.0));

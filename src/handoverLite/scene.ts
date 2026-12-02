@@ -163,6 +163,8 @@ export function isTransientSourceImage(name: string): boolean {
 const yuanbaoPaint: Record<string, string> = {
   'seats/tuxedo.webp': 'seats/xiaoyuanbao.webp',
   'cast-resident/tuxedo.webp': 'cast-resident/xiaoyuanbao.webp',
+  'cast-guest/tuxedo/coat.webp': 'cast-guest/xiaoyuanbao/coat.webp',
+  'cast-guest/tuxedo/coat-keys.webp': 'cast-guest/xiaoyuanbao/coat-keys.webp',
   'cast-guest/tuxedo/face.webp': 'cast-guest/xiaoyuanbao/face.webp',
   'cast-guest/tuxedo/eyes.webp': 'cast-guest/xiaoyuanbao/eyes.webp',
 };

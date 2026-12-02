@@ -7,6 +7,8 @@
   "furColor": "#282625",
   "furSecondaryColor": "#393533",
   "earInnerColor": "#b29b98",
+  "stripeColor": "#48423e",
+  "tailStripes": true,
   "tailColor": "#322f2e",
   "tailTipColor": "#3d3937",
   "bellyBibColor": "#faf8ee",

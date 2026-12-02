@@ -683,6 +683,17 @@ export class FurShaderSystem {
             }
           }
 
+          if (uYuanbaoCoat > 0.5) {
+            // Sparse smoke bars follow the side of the ribcage and bend around the shoulder.
+            float flank = smoothstep(0.27, 0.59, abs(p.x)) * torsoZone;
+            float phase = p.y * 21.0 + 2.2 * sin(p.z * 4.1 + p.y) + 0.5 * p.x;
+            dark = max(dark, 0.57 * flank * smoothstep(0.05, 0.91, cos(phase)));
+            vec2 cheek = vec2(abs(hp.x), hp.y);
+            float cheekBars = smoothstep(0.40, 0.92, cos(cheek.y * 34.0 - cheek.x * 7.0));
+            float cheekArea = smoothstep(0.44, 0.72, cheek.x) * (1.0 - smoothstep(0.04, 0.23, abs(cheek.y + 0.09)));
+            dark = max(dark, 0.45 * cheekBars * cheekArea * headZone * smoothstep(0.18, 0.44, hp.z));
+          }
+
           // 2) Seamless chest bib & lower torso markings (skip atan() entirely on solid breeds!)
           float bib = 0.0;
           if (uBib > 0.01 || uTuxedo > 0.01 || uStripes > 0.01 || uCalico > 0.01 || (uPoints > 0.5 && uTuxedo > 0.5)) {
@@ -756,6 +767,8 @@ export class FurShaderSystem {
             pb = (1.0 - smoothstep(0.24, 0.48, vAlong));
           #endif
           if (uYuanbaoCoat > 0.5) {
+            float forelegBars = smoothstep(0.12, 0.94, cos(vAlong * 39.0 + normalize(vNormal).z * 1.6));
+            dark = max(dark, 0.56 * forelegBars * smoothstep(0.06, 0.15, vAlong));
             #ifdef LEFT
               light = smoothstep(0.58, 0.63, vAlong);
             #else
@@ -784,8 +797,12 @@ export class FurShaderSystem {
           float qTail = vQuadPart.z;
           float qAlong = vQuadPart.w;
           if (qLeg > 0.005) {
-            if (uYuanbaoCoat > 0.5) light = mix(light, smoothstep(0.36, 0.44, qAlong), qLeg);
+
             float legStripe = rings(qAlong, 3.0, 0.34) * step(0.24, qAlong) * uStripes;
+            if (uYuanbaoCoat > 0.5) {
+              light = mix(light, smoothstep(0.36, 0.44, qAlong), qLeg);
+              legStripe = 0.55 * smoothstep(0.1, 0.93, cos(qAlong * 40.0 + p.x * 2.0));
+            }
             dark = mix(dark, legStripe, qLeg);
             if (uPoints > 0.5 && uTuxedo < 0.5) {
               // Siamese chocolate stockings
