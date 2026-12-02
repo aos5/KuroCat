@@ -664,9 +664,9 @@ export class FurShaderSystem {
                                 * smoothstep(0.12, 0.36, hp.z);
                 if (uYuanbaoCoat > 0.5) {
                   float center = 0.035 + 0.065 * q.y;
-                  float width = 0.065 + 0.44 * pow(max(0.0, 0.22 - q.y), 1.4);
+                  float width = 0.085 * (1.0 - smoothstep(0.30, 0.70, q.y)) + 0.44 * pow(max(0.0, 0.22 - q.y), 1.4);
                   blazePeak = (1.0 - smoothstep(width, width + 0.035, abs(q.x - center)))
-                            * (1.0 - smoothstep(0.37, 0.54, q.y))
+                            * (1.0 - smoothstep(0.62, 0.70, q.y))
                             * smoothstep(0.12, 0.36, hp.z);
                 }
                 light = max(light, max(m, blazePeak) * uTuxedo * headZone);

@@ -8614,7 +8614,24 @@ export class KuroCatEngine {
     if (s.bellyBibColor) {
       ctx.fillStyle = s.bellyBibColor;
       ctx.beginPath();
-      ctx.ellipse(bibSp.x + purrShift, bibSp.y, 36, 62, torsoTilt, 0, Math.PI * 2);
+      if (s.id === 'xiaoyuanbao') {
+        // Join the white muzzle to the chest as the head tilts over the keys.
+        ctx.save();
+        ctx.translate(hcx, hcy);
+        ctx.rotate(this.headTilt);
+        ctx.moveTo(-36, 19);
+        ctx.quadraticCurveTo(0, 23, 35, 19);
+        ctx.restore();
+        const cx = bibSp.x + purrShift;
+        ctx.bezierCurveTo(cx + 45, midTorso.y - 42, cx + 50, bibSp.y + 35, cx + 24, basePt.y);
+        ctx.quadraticCurveTo(cx, basePt.y + 12, cx - 23, basePt.y);
+        ctx.bezierCurveTo(cx - 51, bibSp.y + 26, cx - 40, midTorso.y - 49,
+          hcx - 36 * Math.cos(this.headTilt) - 19 * Math.sin(this.headTilt),
+          hcy - 36 * Math.sin(this.headTilt) + 19 * Math.cos(this.headTilt));
+        ctx.closePath();
+      } else {
+        ctx.ellipse(bibSp.x + purrShift, bibSp.y, 36, 62, torsoTilt, 0, Math.PI * 2);
+      }
       ctx.fill();
     }
 
