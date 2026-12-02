@@ -23,7 +23,16 @@ jobs:
       - name: Verify desktop and loopback integrations
         shell: pwsh
         run: ./scripts/test-windows-offline.ps1 -Executable ./src-tauri/target/release/KuroCat.exe
+      - name: Check rendering and WebView outbound policy
+        shell: pwsh
+        run: |
+          Copy-Item src-tauri/target/release/KuroCat.exe "$env:RUNNER_TEMP/KuroCat.exe"
+          $html = Get-Content -Raw index.html
+          $html.Replace('</body>', '<script type="module" src="/scripts/test-offline-webview.mjs"></script></body>') | Set-Content -Encoding utf8NoBOM index.html
+          npm run tauri -- build --no-bundle
+          if ($LASTEXITCODE -ne 0) { throw 'Could not build the instrumented WebView test copy' }
+          ./scripts/test-windows-offline.ps1 -Executable ./src-tauri/target/release/KuroCat.exe -WebviewProbe
       - uses: actions/upload-artifact@v4
         with:
           name: KuroCat-Offline-Windows-x64
-          path: src-tauri/target/release/KuroCat.exe
+          path: ${{ runner.temp }}/KuroCat.exe
