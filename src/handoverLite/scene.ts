@@ -418,7 +418,7 @@ function getSharedResident(
     try {
       const { prepareCastResident } = await import('./castResident.js');
       if (isCancelled?.()) throw new HandoverCancelledError();
-      const draw = await prepareCastResident(castRig(id), art.load, loadSharedData, seat.rest, isCancelled, id);
+      const draw = await prepareCastResident(castRig(id), art.load, loadSharedData, seat.rest, isCancelled);
       if (!draw || isCancelled?.()) throw new HandoverCancelledError();
       return draw as DrawActorFn;
     } finally {

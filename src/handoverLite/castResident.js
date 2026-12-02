@@ -1,5 +1,4 @@
 import { drawResidentLeg, residentFootstep, section } from './residentStep.js';
-import { sideProfile, sideTransition } from './sideLegs.js';
 import { yieldSlice } from './yieldSlice.js';
 import { acquirePooledCanvas, isPooledCanvas } from './canvasPool.js';
 
@@ -42,6 +41,14 @@ function tailBone(data) {
   const [x, y, tipX, tipY] = data;
   return {x, y, angle: Math.atan2(tipY-y, tipX-x), length: Math.hypot(tipX-x, tipY-y)};
 }
+
+// In these registered profiles the chest bridges both forelegs through y=456.
+// Each divider lies in transparent space down to the pads. Far legs go behind
+// near legs when they cross, just as they do in the standing pose.
+const LEG_EDGES = [0, 374, 476, 592, 860];
+const LEG_JOINTS = [[464, 0], [478, .07], [491, .30], [509, .73], [522, .95], [529, 1], [572, 1]];
+const FORELEG_JOINTS = [[464, 0], [476, .09], [492, .34], [510, .66], [526, .91], [536, 1], [572, 1]];
+const LEG_DEPTH_ORDER = [1, 3, 0, 2];
 
 function rowEdges(data, width, row, x1, x2) {
   let first = x1, last = x2 - 1;
@@ -222,6 +229,18 @@ function prepareHeldPose(sheet, held) {
   return { sheet: detachReadbackCanvas(canvas, 'resident-held', 592, 452), rect: [0, 0, w, canvasHeight, ox, oy, w, canvasHeight] };
 }
 
+function backstep(ctx, sheet, frame, distance) {
+  if (distance === 0) {
+    ctx.drawImage(sheet, ...frame);
+    return;
+  }
+  for (const leg of LEG_DEPTH_ORDER) {
+    const step = residentFootstep(distance, leg);
+    drawResidentLeg(ctx, sheet, frame, LEG_EDGES[leg], LEG_EDGES[leg + 1], leg >= 2 ? FORELEG_JOINTS : LEG_JOINTS, step);
+  }
+  section(ctx, sheet, frame, 0, 0, 860, LEG_JOINTS[0][0] + 2);
+}
+
 // The short-haired residents share a photographed silhouette. Keep the occasional
 // whisker or toe at its exact opacity by patching only the differing pixels.
 async function prepareCoat(id, loadArt, edits) {
@@ -325,7 +344,7 @@ async function matchBlackCoat(image, regions, frames, times, isRuff = false, isC
   return detachReadbackCanvas(canvas, poolRole, minW, minH);
 }
 
-export async function prepareCastResident(id, loadArt, loadData, nativeBody, isCancelled, coatId=id) {
+export async function prepareCastResident(id, loadArt, loadData, nativeBody, isCancelled) {
   if (isCancelled?.()) return null;
   const data = await loadData('cast-resident/poses.json');
   if (!Object.prototype.hasOwnProperty.call(data.cast, id)) throw new Error('Unknown resident '+id);
@@ -444,29 +463,19 @@ export async function prepareCastResident(id, loadArt, loadData, nativeBody, isC
     behind?.(turnedHead);
     ctx.save(); ctx.translate(-distance,0);
     let tip = null;
-    let i = breakdowns.length;
     if (t < .935) {
-      i = 0;
+      let i = 0;
       while (i+1 < data.times.length && t >= (data.times[i]+data.times[i+1])/2) i++;
       if (i !== breakdowns.length) {
         const point = turnTail(ctx,arch);
         if (arch < 1) tip = point;
       }
+      raisedFur(ctx,i,t);
+      drawTurn(ctx,i);
+    } else {
+      raisedFur(ctx,breakdowns.length,t);
+      backstep(ctx,heldSheet,heldRect,distance);
     }
-    const profile = smooth((t-.87)/(.935-.87));
-    sideTransition(ctx,profile,ORIGIN,GROUND,(ctx)=>{
-      const {feet} = data.cast[id];
-      const pads = [1,2,0,3].map((leg,index)=>{
-        const step=residentFootstep(distance,leg);
-        return {x:ORIGIN-feet[leg]-step.x,y:step.y-(index<2?16:12)};
-      });
-      ctx.save();ctx.translate(ORIGIN,GROUND);ctx.scale(-1,1);
-      sideProfile(ctx,coatId,0,pads,()=>{
-        ctx.save();ctx.scale(-1,1);ctx.translate(-ORIGIN,-GROUND);
-        drawTurn(ctx,i);ctx.restore();
-      },true,arch);
-      ctx.restore();
-    },(ctx)=>{raisedFur(ctx,i,t);drawTurn(ctx,i);});
     ctx.restore();
     return {tail: tip, root: [ORIGIN-distance,GROUND], arch,
       pose: t<HIGH?'startle':t<=RETREAT?'arch':'retreat', eyeAnger: anger, mouthOpen: 0,

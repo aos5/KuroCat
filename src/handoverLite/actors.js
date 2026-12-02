@@ -1,9 +1,8 @@
 import { residentFootstep, drawResidentLeg, section } from './residentStep.js';
-import { sideProfile, sideTransition, guestFeet } from './sideLegs.js';
 import { yieldSlice } from './yieldSlice.js';
 import { acquirePooledCanvas, isPooledCanvas } from './canvasPool.js';
 
-export function installActors(loadArt, loadData, coatId='black') {
+export function installActors(loadArt, loadData, coatId = 'black') {
   const actors = {loadArt, loadData, cueTime: 0.72};
   function shrinkSurface(s) {
     if (!s) return;
@@ -20,7 +19,6 @@ export function installActors(loadArt, loadData, coatId='black') {
   let native,lighting,face,neck,lids,views,lidParts,preparing,plate,overlap;
   const motion={};
   let tileWidth=64,tileHeight=50,eyeStates,tread,seatMix,seatPhoto;
-  let profileFeet;
   let warmTimer=null, disposed=false;
   // Coordinates in the shared outlines are alternating x/y steps. Store the
   // change from the preceding step on each axis and expand each stroke once.
@@ -37,7 +35,7 @@ export function installActors(loadArt, loadData, coatId='black') {
     }
     return steps;
   }
-  function trace(rings,strokes) {
+  function trace(rings,strokes,points,correctOutline) {
     if(!rings)return null;
     const path=new Path2D();
     for(const [startX,startY,index] of rings) {
@@ -46,6 +44,10 @@ export function installActors(loadArt, loadData, coatId='black') {
       for(let i=0;i<steps.length;i+=2){
         x+=steps[i];y+=steps[i+1];p.push([x,y]);
       }
+      if (correctOutline) {
+        for (const point of p) correctOutline(point);
+      }
+      if(points)points.push(p);
       path.moveTo(p[0][0],p[0][1]);
       for(let i=0;i<p.length;i++) {
         const a=p[(i-1+p.length)%p.length],b=p[i],c=p[(i+1)%p.length],d=p[(i+2)%p.length];
@@ -70,15 +72,31 @@ export function installActors(loadArt, loadData, coatId='black') {
     const strokes=data.strokes.map(decodeStroke);
     for(const [name,rows] of Object.entries(data.geometry))motion[name]={frames:rows.map(row=>{
       const [i,ox,oy,w,h,px,py,nx,ny,feet,head,torso,hand]=row;
-      const coatPath=trace(torso,strokes);
+      const spine=['flinch','watch','recover'].includes(name)?[]:null;
+      // Retouch only the underside of Xiaoyuanbao's fully extended swat.
+      // Retain the original exposure, texture, foot contacts and all other cels.
+      const swat = coatId === 'xiaoyuanbao' && (name === 'extend' || name === 'flinch')
+        ? smooth(between(255, 315, -px)) : 0;
+      let correctOutline;
+      if (swat && feet.length >= 2) {
+        const gap = mix(feet[0][0], feet[1][0], 0.61);
+        correctOutline = point => {
+          const [x, y] = point;
+          const belly = (1 - smooth(between(0, 39, Math.abs(x-gap)))) *
+            smooth(between(-94, -68, y)) * (1 - smooth(between(-53, -37, y)));
+          const armpit = (1 - smooth(between(0, 63, Math.abs(x+133)))) *
+            smooth(between(py+12, py+32, y)) * (1 - smooth(between(-98, -78, y)));
+          point[1] -= swat * (20 * belly + 14 * armpit);
+        };
+      }
+      const coatPath=trace(torso,strokes,spine,correctOutline);
       const rect=data.coatRects?.[i] || [i%10*(tileWidth+2)+1,Math.floor(i/10)*(tileHeight+2)+1,tileWidth,tileHeight];
-      return [rect[0],rect[1],w,h,ox,oy,px,py,nx,ny,feet,head,coatPath,trace(hand,strokes),rect[2],rect[3]];
+      return [rect[0],rect[1],w,h,ox,oy,px,py,nx,ny,feet,head,coatPath,trace(hand,strokes),spine?registerHackles(spine,head):null,rect[2],rect[3]];
     })};
     native=n;lighting=l;face=h;neck=m;lids=e;views=data.views;lidParts=data.lids;
     // Register each walk exposure to the sole bearing weight. These distances
     // are measured from the actual pad under the paint, shared by all coats.
     const walk=motion.walk.frames;
-    profileFeet=guestFeet(walk);
     tread=[0];
     walk.forEach((f,i)=>{
       const next=walk[(i+1)%walk.length][10];
@@ -134,7 +152,7 @@ export function installActors(loadArt, loadData, coatId='black') {
   }
   function drawCoat(ctx,f,x,y,part) {
     if(!part)return;ctx.save();ctx.translate(x,y);ctx.clip(part,'evenodd');
-    ctx.drawImage(lighting,f[0],f[1],f[14],f[15],f[4],f[5],f[2],f[3]);ctx.restore();
+    ctx.drawImage(lighting,f[0],f[1],f[15],f[16],f[4],f[5],f[2],f[3]);ctx.restore();
   }
   function movingCoat(ctx,f,x,y,part,soleOffset) {
     if(!part||Math.abs(soleOffset)<.02){drawCoat(ctx,f,x,y,part);return;}
@@ -148,6 +166,60 @@ export function installActors(loadArt, loadData, coatId='black') {
     ctx.rect(f[4]-4,f[5]-2,f[2]+8,root-f[5]+3);ctx.clip();
     drawCoat(ctx,f,0,0,part);ctx.restore();
   }
+  // The five tufts overlap along the rounded ridge. Their tips lean toward
+  // the tail. Use the photographed contour of each raised-back pose for roots.
+  const hackleLocks=[
+    [.417,.129,.030,.022],
+    [.501,.146,.046,.027],
+    [.616,.168,.060,.035],
+    [.748,.141,.050,.025],
+    [.856,.103,.032,.018],
+  ];
+  function registerHackles(rings,head) {
+    function ridge(px) {
+      let top=Infinity;
+      for(const ring of rings){
+        let a=ring[ring.length-1];
+        for(const b of ring){
+          if((a[0]<=px&&b[0]>px)||(b[0]<=px&&a[0]>px))
+            top=Math.min(top,a[1]+(b[1]-a[1])*(px-a[0])/(b[0]-a[0]));
+          a=b;
+        }
+      }
+      return top;
+    }
+    const [hx,,width]=head;
+    return hackleLocks.map(([u,spread,rise,lean])=>{
+      const left=hx+u*width,right=left+spread*width,tip=right+lean*width;
+      return {left,right,tip,baseL:ridge(left),baseR:ridge(right),baseTip:ridge(tip),height:rise*width};
+    }).filter(hair=>Number.isFinite(hair.baseL+hair.baseR+hair.baseTip));
+  }
+  function drawHackles(ctx,f,x,y,strength) {
+    const locks=f[14];
+    if(!locks||strength<=0)return;
+    const path=new Path2D();
+    let tallest=0;
+    for(const {left,right,tip,baseL,baseR,baseTip,height} of locks){
+      const lift=height*strength,span=right-left;
+      const endX=right+(tip-right)*strength,endY=mix(baseR,baseTip,strength)-lift;
+      tallest=Math.max(tallest,lift);
+      path.moveTo(left,baseL+3);
+      path.bezierCurveTo(left+span*.27,baseL-.12*lift,
+        endX-.40*span,endY+.10*lift,endX-.8,endY);
+      path.quadraticCurveTo(endX+1.2,endY-.1,endX+.45,endY+1.3);
+      path.bezierCurveTo(endX-.08*span,endY+.31*lift,
+        right-.10*span,baseR-.26*lift,right+1,baseR+3);
+      path.lineTo(right,baseR+10);path.lineTo(left,baseL+10);path.closePath();
+    }
+    // The coat atlas already extends each opaque edge pixel into the empty
+    // margin. Use those original coordinates on both sides of the root so a
+    // stripe or pale rim continues into the fur instead of shifting outward.
+    ctx.save();ctx.translate(x,y);ctx.clip(path);
+    ctx.drawImage(lighting,f[0],f[1],f[15],1,f[4],f[5]-tallest-2,f[2],tallest+3);
+    ctx.drawImage(lighting,f[0],f[1],f[15],f[16],f[4],f[5],f[2],f[3]);ctx.restore();
+  }
+
+
   function drawHead(ctx,h,f,x,y) {
     const view=views.reduce((a,b)=>Math.abs(b[0]-h.yaw)<Math.abs(a[0]-h.yaw)?b:a);
     const [,sx,sy,w,height]=view,rx=w/420,ry=height/367,s=h.width/400;
@@ -383,10 +455,7 @@ export function installActors(loadArt, loadData, coatId='black') {
     while(i<f.length && where>(tread[i]+tread[i+1])*.5)i++;
     const x=mix(from,to,u);
     const registeredX=mix(from,to,(whole+tread[i]/stride)/laps);
-    let start = i;
-    if (start === f.length || where < tread[start]) start--;
-    const uFrame=(where-tread[start])/(tread[start+1]-tread[start]);
-    return {x,frame:f[i%f.length],soleOffset:registeredX-x,walk:{i:start,u:uFrame}};
+    return {x,frame:f[i%f.length],soleOffset:registeredX-x};
   }
 
   function contactShadow(ctx, frame, x, y, opacity) {
@@ -485,19 +554,11 @@ export function installActors(loadArt, loadData, coatId='black') {
       seatMix.drawImage(seatPhoto.canvas,0,0,native.width,native.height,0,0,native.width,native.height);seatMix.restore();
       ctx.drawImage(seatMix.canvas,0,0,native.width,native.height,0,0,native.width,native.height);
     }else{
-      const profile = 1-smooth(between(4.61,4.75,t));
-      sideTransition(ctx,profile,x,y,(ctx)=>{
-        ctx.save();ctx.translate(x,y);
-        sideProfile(ctx,coatId,h[0]+136,profileFeet(f,photo.walk),
-          () => drawCoat(ctx,f,0,0,f[12]),false,head.tension);
-        ctx.restore();
-        drawHead(ctx,head,f,x,y);
-      },(ctx)=>{
-        movingCoat(ctx,f,x,y,f[12],soleOffset);
-        drawHead(ctx,head,f,x,y);
-        neckTransition(ctx,head,f,x,y);
-        movingCoat(ctx,f,x,y,f[13],soleOffset);
-      });
+      if(f[14])drawHackles(ctx,f,x,y,smooth(between(.90,1.08,t))*(1-smooth(between(2.60,3.00,t))));
+      movingCoat(ctx,f,x,y,f[12],soleOffset);
+      drawHead(ctx,head,f,x,y);
+      neckTransition(ctx,head,f,x,y);
+      movingCoat(ctx,f,x,y,f[13],soleOffset);
     }
     return {pose,head,mouthOpen:0,mouthAnchor:null,paw:[x+f[6],y+f[7]],nose:[x+f[8],y+f[9]]};
   };

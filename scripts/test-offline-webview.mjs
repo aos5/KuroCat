@@ -34,9 +34,9 @@ async function checkHandoverPoses() {
     ctx.clearRect(260, 0, canvas.width, canvas.height);
     scene.drawGuest(ctx, 6);
     const red = (x, y) => ctx.getImageData(x - 260, y, 1, 1).data[0];
-    for (const x of [455, 550]) {
-      if (red(x, 420) + 55 > Math.min(red(x, 530), red(500, 420))) {
-        throw new Error('Seated foreleg blends into the bib or its sock');
+    for (const [outer, inner, toe] of [[438, 474, 469], [565, 528, 533]]) {
+      if (red(outer, 450) + 40 > red(toe, 530) || Math.abs(red(inner, 395) - red(500, 395)) > 20) {
+        throw new Error('Seated sock or the pale chest-to-foreleg transition is missing');
       }
     }
   } finally {

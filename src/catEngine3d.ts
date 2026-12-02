@@ -3214,7 +3214,7 @@ export class KuroCatEngine3D {
 
   private seatedShoulder(base: THREE.Vector3, side: number, tuck: number, out: THREE.Vector3): void {
     if (this.currentSkin?.id === 'xiaoyuanbao') {
-      this.tmpPawLocal.set(side * 0.37, 1.03, 0.43).lerp(base, 1 - tuck);
+      this.tmpPawLocal.set(side * 0.32, 1.04, 0.31).lerp(base, 1 - tuck);
       this.attachLocal(this.tmpPawLocal, out);
     } else {
       this.attachLocal(base, out);
@@ -3223,6 +3223,7 @@ export class KuroCatEngine3D {
 
   /** Snaps the live seated cat (body deform, head, ears, eyes, arms, tail) into its neutral idle rest pose. */
   private resetSeatedRestPose(): void {
+    this.furSystem.setSeatedForelegs(1, 1);
     this.catRoot.position.copy(this.homePos);
     this.catRoot.rotation.set(0, 0, 0);
     this.catRoot.scale.setScalar(0.90);
@@ -3288,8 +3289,8 @@ export class KuroCatEngine3D {
       arm.c1.copy(arm.shoulder).lerp(arm.hand, 0.36);
       arm.c2.copy(arm.shoulder).lerp(arm.hand, 0.72);
       if (this.currentSkin?.id === 'xiaoyuanbao') {
-        arm.c1.z += 0.12;
-        arm.c2.z += 0.09;
+        arm.c1.z += 0.084;
+        arm.c2.z += 0.074;
       }
       arm.limb.update(
         (uu, out) => {
@@ -6726,6 +6727,7 @@ export class KuroCatEngine3D {
     };
     updatePaw(this.paws.L, true);
     updatePaw(this.paws.R, false);
+    this.furSystem.setSeatedForelegs(this.paws.L.tuckWeight, this.paws.R.tuckWeight);
 
     const scruffBlend = scruff * peekCalm;
     for (const arm of this.arms) {
@@ -6760,8 +6762,8 @@ export class KuroCatEngine3D {
       arm.c2.copy(arm.shoulder).lerp(arm.hand, 0.72).add(this.tmpArmOff);
 
       if (this.currentSkin?.id === 'xiaoyuanbao') {
-        arm.c1.z += 0.12 * tuck;
-        arm.c2.z += 0.09 * tuck;
+        arm.c1.z += 0.084 * tuck;
+        arm.c2.z += 0.074 * tuck;
       }
 
       if (peek > 0.004) {
