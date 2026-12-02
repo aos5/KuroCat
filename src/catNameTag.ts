@@ -29,6 +29,7 @@ export const DEFAULT_CAT_TAG_NAMES: Record<string, string> = {
   'orange-tabby': '大橘',
   calico: '花卷',
   tuxedo: '奥利奥',
+  xiaoyuanbao: '小圆宝',
   siamese: '煤球',
 };
 
@@ -38,6 +39,7 @@ export const DEFAULT_CAT_TAG_NAMES_EN: Record<string, string> = {
   'orange-tabby': 'Mango',
   calico: 'Mochi',
   tuxedo: 'Oreo',
+  xiaoyuanbao: '小圆宝',
   siamese: 'Mocha',
 };
 

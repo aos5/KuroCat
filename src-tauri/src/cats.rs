@@ -458,6 +458,8 @@ pub fn builtin_cats() -> Vec<CatSkinConfig> {
             accent_side_color: Some("#3aa666".to_string()),
             ..Default::default()
         },
+        serde_json::from_str(include_str!("../../src/assets/cats/xiaoyuanbao.json"))
+            .expect("valid built-in Xiaoyuanbao skin"),
         CatSkinConfig {
             id: "siamese".to_string(),
             name: "暹罗猫".to_string(),

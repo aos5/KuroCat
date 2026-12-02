@@ -8716,7 +8716,18 @@ export class KuroCatEngine {
     } else if (s.pattern === 'tuxedo' && s.bellyBibColor) {
       ctx.fillStyle = s.bellyBibColor;
       ctx.beginPath();
-      ctx.ellipse(maskShift, 22, 26, 15, 0, 0, Math.PI * 2);
+      if (s.id === 'xiaoyuanbao') {
+        // The slim blaze leans slightly over the nose and opens into the white cheeks.
+        ctx.moveTo(maskShift + 3, -19);
+        ctx.bezierCurveTo(maskShift + 9, -16, maskShift + 4, -1, maskShift + 11, 6);
+        ctx.bezierCurveTo(maskShift + 17, 13, maskShift + 31, 13, maskShift + 37, 18);
+        ctx.bezierCurveTo(maskShift + 32, 38, maskShift - 31, 38, maskShift - 39, 17);
+        ctx.bezierCurveTo(maskShift - 22, 13, maskShift - 9, 8, maskShift - 6, -1);
+        ctx.bezierCurveTo(maskShift - 4, -7, maskShift - 2, -17, maskShift + 3, -19);
+        ctx.closePath();
+      } else {
+        ctx.ellipse(maskShift, 22, 26, 15, 0, 0, Math.PI * 2);
+      }
       ctx.fill();
     } else if (s.pattern === 'siamese' && s.maskColor) {
       ctx.save();
@@ -9485,6 +9496,13 @@ export class KuroCatEngine {
       armGrad.addColorStop(0.45, colorWithAlpha(s.armColor, 0.0));
       armGrad.addColorStop(0.75, colorWithAlpha(s.armColor, 0.56));
       armGrad.addColorStop(1.0, colorWithAlpha(s.pawColor, 0.84));
+    } else if (s.id === 'xiaoyuanbao') {
+      const cuff = side === 'left' ? 0.60 : 0.41;
+      armGrad.addColorStop(0, colorWithAlpha(s.armColor, 0));
+      armGrad.addColorStop(0.07, s.armColor);
+      armGrad.addColorStop(cuff, s.armColor);
+      armGrad.addColorStop(cuff + 0.045, s.pawColor);
+      armGrad.addColorStop(1, s.pawColor);
     } else if (calicoPatchTone) {
       // Calico: upper shoulder flows seamlessly out of the side patch (orange left / charcoal right) into cute white kitten mittens!
       armGrad.addColorStop(0.0, colorWithAlpha(calicoPatchTone, 0.0));
@@ -9648,7 +9666,13 @@ export class KuroCatEngine {
         : s.furColor;
     const contrastingArm = s.armColor.toLowerCase() !== s.furColor.toLowerCase();
     const bentGrad = ctx.createLinearGradient(sh.x, sh.y, cp.x, cp.y);
-    if (calicoPatchTone) {
+    if (s.id === 'xiaoyuanbao') {
+      const cuff = paw.side === 'left' ? 0.60 : 0.41;
+      bentGrad.addColorStop(0, s.armColor);
+      bentGrad.addColorStop(cuff, s.armColor);
+      bentGrad.addColorStop(cuff + 0.045, s.pawColor);
+      bentGrad.addColorStop(1, s.pawColor);
+    } else if (calicoPatchTone) {
       bentGrad.addColorStop(0.0, colorWithAlpha(calicoPatchTone, 0.0));
       bentGrad.addColorStop(0.16, colorWithAlpha(calicoPatchTone, 1.0));
       bentGrad.addColorStop(0.45, colorWithAlpha(s.armColor, 1.0));

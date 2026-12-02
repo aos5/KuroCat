@@ -1,5 +1,5 @@
 import { installActors } from './actors.js';
-import { castContact, type CastId } from './cast';
+import { castContact, castRig, type CastId } from './cast';
 import { prepareSeat } from './seated';
 import { prepareAccessories, type AccessoryHead, type CastAccessorySettings } from './accessories';
 import { loadHandoverImage, revokeObjectUrlSafe } from './imageLoader';
@@ -158,9 +158,18 @@ export function isTransientSourceImage(name: string): boolean {
   return false;
 }
 
-function createScopedArtLoader() {
+// Xiaoyuanbao shares the tuxedo skeleton and opacity masks. Only the painted
+// sheets differ. Keep the cache keyed by character so both can appear together.
+const yuanbaoPaint: Record<string, string> = {
+  'seats/tuxedo.webp': 'seats/xiaoyuanbao.webp',
+  'cast-resident/tuxedo.webp': 'cast-resident/xiaoyuanbao.webp',
+  'cast-guest/tuxedo/face.webp': 'cast-guest/xiaoyuanbao/face.webp',
+  'cast-guest/tuxedo/eyes.webp': 'cast-guest/xiaoyuanbao/eyes.webp',
+};
+function createScopedArtLoader(id: CastId) {
   const transientEntries: Array<{ promise: Promise<HTMLImageElement>; objectUrl?: string }> = [];
   const load = (name: string): Promise<HTMLImageElement> => {
+    if (id === 'xiaoyuanbao') name = yuanbaoPaint[name] ?? name;
     if (!isTransientSourceImage(name)) {
       return loadSharedImage(name);
     }
@@ -356,9 +365,9 @@ function getSharedSeat(id: CastId, keepIds: ReadonlySet<CastId>): Promise<Prepar
   const slot = allocateSeatSlot();
   warmSeatSlots.set(id, slot);
   ready = (async () => {
-    const art = createScopedArtLoader();
+    const art = createScopedArtLoader(id);
     try {
-      return await prepareSeat(id, art.load, loadSharedData('seats/layout.json'), slot);
+      return await prepareSeat(castRig(id), art.load, loadSharedData('seats/layout.json'), slot);
     } finally {
       art.release();
     }
@@ -403,11 +412,11 @@ function getSharedResident(
       draw.dispose = () => actors.dispose?.();
       return draw;
     }
-    const art = createScopedArtLoader();
+    const art = createScopedArtLoader(id);
     try {
       const { prepareCastResident } = await import('./castResident.js');
       if (isCancelled?.()) throw new HandoverCancelledError();
-      const draw = await prepareCastResident(id, art.load, loadSharedData, seat.rest, isCancelled);
+      const draw = await prepareCastResident(castRig(id), art.load, loadSharedData, seat.rest, isCancelled);
       if (!draw || isCancelled?.()) throw new HandoverCancelledError();
       return draw as DrawActorFn;
     } finally {
@@ -451,11 +460,11 @@ function getSharedGuest(
       draw.dispose = () => actors.dispose?.();
       return draw;
     }
-    const art = createScopedArtLoader();
+    const art = createScopedArtLoader(id);
     try {
       const { prepareCastGuest } = await import('./castGuest.js');
       if (isCancelled?.()) throw new HandoverCancelledError();
-      const draw = await prepareCastGuest(id, art.load, loadSharedData, seat.body, seat.rest, isCancelled);
+      const draw = await prepareCastGuest(castRig(id), art.load, loadSharedData, seat.body, seat.rest, isCancelled);
       if (!draw || isCancelled?.()) throw new HandoverCancelledError();
       return draw as DrawActorFn;
     } finally {

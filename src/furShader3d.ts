@@ -446,6 +446,7 @@ export class FurShaderSystem {
       uBib: { value: 0 },
       uCalico: { value: 0 },
       uTuxedo: { value: 0 },
+      uYuanbaoCoat: { value: 0 },
       uPoints: { value: 0 },
       uInnerAmt: { value: 0.5 },
       uShade: { value: 1.0 },
@@ -593,7 +594,7 @@ export class FurShaderSystem {
 
     const fragmentShader = `
       uniform vec3 uFur, uLight, uDark, uPatchA, uPatchB, uPoint, uInner, uPawColor, uEarOuter, uEarTip, uArmColor, uTailBase, uTailTip;
-      uniform float uStripes, uMuzzle, uBib, uCalico, uTuxedo, uPoints, uInnerAmt, uShade, uIsDarkFur, uEarOuterAmt, uEarTipAmt, uArmColorAmt, uTailBaseAmt, uTailTipAmt, uTailStripes;
+      uniform float uYuanbaoCoat, uStripes, uMuzzle, uBib, uCalico, uTuxedo, uPoints, uInnerAmt, uShade, uIsDarkFur, uEarOuterAmt, uEarTipAmt, uArmColorAmt, uTailBaseAmt, uTailTipAmt, uTailStripes;
       uniform int uSpotCount;
       uniform vec4 uSpotPos[${MAX_CUSTOM_SPOTS}];
       uniform vec4 uSpotCol[${MAX_CUSTOM_SPOTS}];
@@ -661,6 +662,13 @@ export class FurShaderSystem {
                                 * smoothstep(-0.75, -0.25, q.y)
                                 * (1.0 - smoothstep(0.26, 0.42, q.y))
                                 * smoothstep(0.12, 0.36, hp.z);
+                if (uYuanbaoCoat > 0.5) {
+                  float center = 0.035 + 0.065 * q.y;
+                  float width = 0.065 + 0.44 * pow(max(0.0, 0.22 - q.y), 1.4);
+                  blazePeak = (1.0 - smoothstep(width, width + 0.035, abs(q.x - center)))
+                            * (1.0 - smoothstep(0.37, 0.54, q.y))
+                            * smoothstep(0.12, 0.36, hp.z);
+                }
                 light = max(light, max(m, blazePeak) * uTuxedo * headZone);
               }
             }
@@ -681,6 +689,7 @@ export class FurShaderSystem {
             float ang = abs(atan(p.x, p.z));
             if (uBib > 0.01 || uTuxedo > 0.01 || uCalico > 0.01) {
               float bibW = mix(0.46, 0.74, smoothstep(0.45, 1.35, p.y));
+              bibW += 0.21 * uYuanbaoCoat;
               bib = (1.0 - smoothstep(bibW * 0.88, bibW, ang)) * (1.0 - smoothstep(1.30, 1.48, p.y));
               light = max(light, bib * max(uBib, uTuxedo));
             }
@@ -735,7 +744,7 @@ export class FurShaderSystem {
           pa = rings(vAlong + 0.14, 1.0, 0.32);
           pb = 1.0 - pa;
           point = smoothstep(0.0, 0.34, vAlong);
-          light = max(light, smoothstep(0.85, 0.90, vAlong) * uTuxedo * (1.0 - uPoints));
+          light = max(light, smoothstep(0.85, 0.90, vAlong) * uTuxedo * (1.0 - uPoints) * (1.0 - uYuanbaoCoat));
         #endif
 
         #ifdef ARM
@@ -746,6 +755,13 @@ export class FurShaderSystem {
           #else
             pb = (1.0 - smoothstep(0.24, 0.48, vAlong));
           #endif
+          if (uYuanbaoCoat > 0.5) {
+            #ifdef LEFT
+              light = smoothstep(0.58, 0.63, vAlong);
+            #else
+              light = smoothstep(0.39, 0.44, vAlong);
+            #endif
+          }
           // Siamese (uPoints && !uTuxedo): smooth toasted-cream flank -> chocolate stockings;
           // Ragdoll (uPoints && uTuxedo): snow-white mitten arms + signature warm taupe oval spot on viewer's RIGHT forearm!
           if (uPoints > 0.5 && uTuxedo < 0.5) {
@@ -768,6 +784,7 @@ export class FurShaderSystem {
           float qTail = vQuadPart.z;
           float qAlong = vQuadPart.w;
           if (qLeg > 0.005) {
+            if (uYuanbaoCoat > 0.5) light = mix(light, smoothstep(0.36, 0.44, qAlong), qLeg);
             float legStripe = rings(qAlong, 3.0, 0.34) * step(0.24, qAlong) * uStripes;
             dark = mix(dark, legStripe, qLeg);
             if (uPoints > 0.5 && uTuxedo < 0.5) {
@@ -786,7 +803,7 @@ export class FurShaderSystem {
             pa = mix(pa, rings(qAlong + 0.14, 1.0, 0.32), qTail);
             pb = mix(pb, 1.0 - rings(qAlong + 0.14, 1.0, 0.32), qTail);
             point = mix(point, smoothstep(0.0, 0.34, qAlong), qTail);
-            light = mix(light, smoothstep(0.85, 0.90, qAlong) * uTuxedo * (1.0 - uPoints), qTail);
+            light = mix(light, smoothstep(0.85, 0.90, qAlong) * uTuxedo * (1.0 - uPoints) * (1.0 - uYuanbaoCoat), qTail);
           }
         #endif
 
@@ -945,6 +962,7 @@ export class FurShaderSystem {
     this.uniforms.uBib.value = p.bib;
     this.uniforms.uCalico.value = p.calico;
     this.uniforms.uTuxedo.value = p.tuxedo;
+    this.uniforms.uYuanbaoCoat.value = p.id === 'xiaoyuanbao' && p.tuxedo ? 1 : 0;
     this.uniforms.uPoints.value = p.points;
     this.uniforms.uInnerAmt.value = p.innerAmt;
     this.uniforms.uShade.value = p.shade;

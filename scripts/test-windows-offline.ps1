@@ -7,7 +7,7 @@ $env:APPDATA = Join-Path $profileDir 'Roaming'
 $env:LOCALAPPDATA = Join-Path $profileDir 'Local'
 $dataDir = New-Item -ItemType Directory -Force (Join-Path $env:APPDATA 'kuro-cat-pet')
 @{ scale = 0.8; alwaysOnTop = $true; clickThroughLocked = $false; showKeyBubbles = $true;
-   renderMode = '2d'; soundEnabled = $false; autostart = $false; mcpEnabled = $true; obsEnabled = $true
+   catBreed = 'xiaoyuanbao'; renderMode = '2d'; soundEnabled = $false; autostart = $false; mcpEnabled = $true; obsEnabled = $true
 } | ConvertTo-Json | Set-Content -Encoding utf8NoBOM (Join-Path $dataDir.FullName 'settings.json')
 if ($WebviewProbe) {
     $probeServer = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 27439)
@@ -62,6 +62,13 @@ public static class PetWindows {
     $request = '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
     $tools = Invoke-RestMethod 'http://127.0.0.1:27420/mcp' -Method Post -ContentType 'application/json' -Body $request -NoProxy
     if ('list_cats' -notin $tools.result.tools.name) { throw 'Local MCP cat tools unavailable' }
+    $list = '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_cats","arguments":{}}}'
+    $response = Invoke-RestMethod 'http://127.0.0.1:27420/mcp' -Method Post -ContentType 'application/json' -Body $list -NoProxy
+    $catalog = $response.result.content[0].text | ConvertFrom-Json
+    $pet = @($catalog.cats | Where-Object { $_.id -eq 'xiaoyuanbao' })
+    if ($catalog.activeCatId -ne 'xiaoyuanbao' -or $pet.Count -ne 1 -or $pet[0].name -cne '小圆宝') {
+        throw 'Xiaoyuanbao missing or inactive in the desktop catalog'
+    }
     $obs = Invoke-WebRequest 'http://127.0.0.1:27421/obs' -NoProxy
     if ($obs.Content -notmatch 'kuro-obs-token') { throw 'OBS transparent source missing session token' }
     if ($WebviewProbe) {

@@ -1,4 +1,4 @@
-import { castIds, type CastId } from './cast';
+import { rigIds } from './cast';
 import { acquirePooledCanvas } from './canvasPool.js';
 
 type Rect = [number, number, number, number, number, number];
@@ -10,7 +10,7 @@ interface SeatLayout {
 
 /** The unmodified body supplies coat samples. Both seated actors use the full rest pose. */
 export async function prepareSeat(
-  id: CastId,
+  id: (typeof rigIds)[number],
   image: (path: string) => Promise<HTMLImageElement>,
   layout: Promise<SeatLayout>,
   slot: 0 | 1 = 0,
@@ -34,8 +34,8 @@ export async function prepareSeat(
   ctx.globalCompositeOperation = 'source-over';
   const { canvas: rest, ctx: seated } = acquirePooledCanvas(restRole, body.width, body.height, false);
   seated.drawImage(body, 0, 0);
-  const width = paws.width / castIds.length;
-  const sourceX = castIds.indexOf(id) * width;
+  const width = paws.width / rigIds.length;
+  const sourceX = rigIds.indexOf(id) * width;
   seated.drawImage(paws, sourceX, 0, width, paws.height, 422, 529, width, paws.height);
   function drawLiftingPaw(ctx: CanvasRenderingContext2D, progress: number) {
     // On the first two rise cels the far toes are still in front of the belly.

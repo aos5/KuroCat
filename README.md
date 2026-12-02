@@ -6,6 +6,8 @@
 
 下载本分支的 Windows 构建产物，解压后双击 `KuroCat.exe`。需要已经安装 Microsoft Edge WebView2 Runtime。已有原版时请先从托盘退出；为兼容已有皮肤与设置，本版沿用原版的本地数据目录和单实例机制。
 
+右键桌宠或托盘图标，在角色列表中选择「小圆宝」。它有琥珀色眼睛、粉鼻、白鼻梁和白袜，支持 2D、3D 和换班动画。
+
 ## 从源码构建
 
 在 Windows x64 上准备 Node.js、Rust stable、MSVC C++ Build Tools 和 WebView2，再运行以下命令。

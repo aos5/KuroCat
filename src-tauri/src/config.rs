@@ -331,6 +331,7 @@ pub fn default_cat_tag_name_for_locale(cat_id: &str, locale: &str) -> &'static s
             "orange-tabby" => "大橘",
             "calico" => "花卷",
             "tuxedo" => "奥利奥",
+            "xiaoyuanbao" => "小圆宝",
             "siamese" => "煤球",
             _ => "",
         }
@@ -341,6 +342,7 @@ pub fn default_cat_tag_name_for_locale(cat_id: &str, locale: &str) -> &'static s
             "orange-tabby" => "Mango",
             "calico" => "Mochi",
             "tuxedo" => "Oreo",
+            "xiaoyuanbao" => "小圆宝",
             "siamese" => "Mocha",
             _ => "",
         }
