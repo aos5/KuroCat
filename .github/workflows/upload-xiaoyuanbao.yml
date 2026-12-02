@@ -10,6 +10,7 @@ jobs:
     if: github.repository == 'aos5/KuroCat'
     runs-on: ubuntu-latest
     env:
+      GH_REPO: aos5/KuroCat
       GH_TOKEN: ${{ github.token }}
       RELEASE_TAG: xiaoyuanbao-1.0.0
       BUILD_SHA: 0f2f01241342b8cbd715c33fddaf309c43346ba5
