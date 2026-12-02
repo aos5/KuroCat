@@ -4,7 +4,7 @@
 
 桌宠使用内嵌页面和本地素材。这个分支移除了上游的在线更新检查、下载、安装和发布页入口；Windows WebView2 仅加载本地应用资源。OBS 浏览器源、本机 HTTP MCP、stdio MCP 和 Agent Hooks 继续可用。HTTP 服务绑定回环地址。用户连接的 AI 客户端或开启推流的 OBS 各自管理向外发送的数据。系统 WebView2 的安装和系统级更新由 Windows 管理。
 
-下载本分支的 Windows 构建产物，解压后双击 `KuroCat-Offline.exe`。需要已经安装 Microsoft Edge WebView2 Runtime。已有原版时请先从托盘退出；为兼容已有皮肤与设置，本版沿用原版的本地数据目录和单实例机制。
+下载本分支的 Windows 构建产物，解压后双击 `KuroCat.exe`。需要已经安装 Microsoft Edge WebView2 Runtime。已有原版时请先从托盘退出；为兼容已有皮肤与设置，本版沿用原版的本地数据目录和单实例机制。
 
 ## 从源码构建
 
