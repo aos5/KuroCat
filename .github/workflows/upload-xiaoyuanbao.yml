@@ -1,7 +1,7 @@
 name: Upload verified Xiaoyuanbao release files
 on:
   push:
-    branches: [distribution/xiaoyuanbao-1.0.1]
+    branches: [distribution/xiaoyuanbao-1.0.2]
 permissions:
   contents: write
   actions: read
@@ -12,9 +12,9 @@ jobs:
     env:
       GH_REPO: aos5/KuroCat
       GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: xiaoyuanbao-1.0.1
-      BUILD_SHA: 0639afec349bd1ee4606a042fad034b4e82f88ca
-      EXE_SHA256: d9e88752bd71d547be63c88886817d5855c74197ecb8516c50629ede4eb767e9
+      RELEASE_TAG: xiaoyuanbao-1.0.2
+      BUILD_SHA: 554ddefd1ea12c9f97811f5f83800e9358e603a8
+      EXE_SHA256: 8cd2212c4fa2ad02728217a8f5a836a6fbc99cf13b7f6ad178e990e846bde4f2
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,7 +23,7 @@ jobs:
         id: destination
         run: |
           set -eu
-          test "$(gh run view 46813776330 --json headSha,conclusion --jq '[.headSha,.conclusion]|join(" ")')" = "$BUILD_SHA success"
+          test "$(gh run view 46820595163 --json headSha,conclusion --jq '[.headSha,.conclusion]|join(" ")')" = "$BUILD_SHA success"
           test "$(gh release view "$RELEASE_TAG" --json targetCommitish --jq .targetCommitish)" = "$BUILD_SHA"
           draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)
           echo "draft=$draft" >> "$GITHUB_OUTPUT"
@@ -35,7 +35,7 @@ jobs:
         if: steps.destination.outputs.draft == 'true'
         with:
           name: KuroCat-Offline-Windows-x64
-          run-id: 46813776330
+          run-id: 46820595163
           github-token: ${{ github.token }}
           path: portable
       - name: Verify executable and stage assets
