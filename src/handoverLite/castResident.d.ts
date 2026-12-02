@@ -16,4 +16,5 @@ export function prepareCastResident(
   loadData: (name: string) => Promise<unknown>,
   nativeBody: CanvasImageSource,
   isCancelled?: () => boolean,
+  coatId?: string,
 ): Promise<(((ctx: CanvasRenderingContext2D, seconds: number, behind?: (head: AccessoryHead) => void) => CastResidentPose) & { dispose?: () => void }) | null>;

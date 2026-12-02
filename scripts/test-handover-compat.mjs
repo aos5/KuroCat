@@ -52,6 +52,9 @@ function makeFakeCanvasContext({ throwGetImageData = false } = {}) {
     fillRect() {},
     clearRect() { ops.push('clearRect'); },
     drawImage() { ops.push('drawImage'); },
+    ellipse() {},
+    stroke() {},
+    createLinearGradient() { return { addColorStop() {} }; },
     createRadialGradient() {
       return { addColorStop() {} };
     },

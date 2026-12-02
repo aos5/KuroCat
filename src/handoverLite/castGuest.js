@@ -15,7 +15,7 @@ function shrinkOwnedCanvas(el) {
 
 /** Each performer owns its cached poses. Its paths, registration, choreography
  * and jaw transition are shared with the approved black guest. */
-export async function prepareCastGuest(id, loadArt, loadData, nativeBody, restBody = nativeBody, isCancelled) {
+export async function prepareCastGuest(id, loadArt, loadData, nativeBody, restBody = nativeBody, isCancelled, coatId=id) {
   if (isCancelled?.()) return null;
   if (id === 'black') {
     const actor = installActors(
@@ -69,6 +69,7 @@ export async function prepareCastGuest(id, loadArt, loadData, nativeBody, restBo
       path === 'guest-part/face.webp' ? Promise.resolve(head.atlas) :
       path === 'guest-part/lighting.webp' ? Promise.resolve(coat) : loadArt(parts[path] || path),
     path => path === 'guest-part/motion.json' ? Promise.resolve({ ...motion, ...face, geometry, views: head.views, texture: layout.tile, coatRects: rects }) : loadData(path),
+    coatId,
   );
   await actor.prepareGuest();
   if (isCancelled?.()) {

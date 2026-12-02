@@ -1,7 +1,38 @@
 // Loaded only in the CI probe build. The release executable is staged first.
 import { invoke } from '@tauri-apps/api/core';
+import { prepareActorScene, flushHandoverWarmCache } from '../src/handoverLite/scene';
 
 const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+async function checkSideOnContact() {
+  const scene = await prepareActorScene('tuxedo', 'xiaoyuanbao');
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 540;
+    canvas.height = 565;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.translate(-930, 0);
+    const resident = scene.drawResident(ctx, 0.72);
+    ctx.clearRect(930, 0, canvas.width, canvas.height);
+    const guest = scene.drawGuest(ctx, 0.72);
+    if (Math.hypot(guest.paw[0] - resident.tail[0], guest.paw[1] - resident.tail[1]) > 1) {
+      throw new Error('Extended forepaw missed the tail at contact');
+    }
+    // At contact one paw is raised. A scan just above the socks must cross
+    // three distinct support legs, with transparent gaps between them.
+    const pixels = ctx.getImageData(0, 493, canvas.width, 1).data;
+    let legs = 0;
+    let width = 0;
+    for (let i = 3; i < pixels.length; i += 4) {
+      width = pixels[i] > 128 ? width + 1 : 0;
+      if (width === 8) legs++;
+    }
+    if (legs !== 3) throw new Error(`Expected three support legs, found ${legs}`);
+  } finally {
+    scene.dispose();
+    flushHandoverWarmCache();
+  }
+}
+
 async function probe() {
   // The run has a disposable profile. Its existing counter reports progress to PowerShell
   // without enabling browser debugging or adding an IPC command to the distributed binary.
@@ -17,6 +48,7 @@ async function probe() {
     if (!painted) await delay(250);
   }
   if (!painted) throw new Error('No painted desktop canvas pixels');
+  await checkSideOnContact();
   await mark();
   try {
     const res = await fetch('http://127.0.0.1:27439/privacy-probe', { signal: AbortSignal.timeout(2000) });
