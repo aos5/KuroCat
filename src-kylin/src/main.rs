@@ -28,8 +28,6 @@ pub mod mcp;
 pub mod obs;
 #[path = "../../src-tauri/src/privacy.rs"]
 pub mod privacy;
-#[path = "../../src-tauri/src/updater.rs"]
-pub mod updater;
 
 pub mod app;
 pub mod assets;
@@ -323,7 +321,7 @@ fn main() {
     if args.iter().any(|a| a == "--version" || a == "-V") {
         println!(
             "KuroCat {} (kylin-v10 gtk3+webkit2gtk-4.0)",
-            updater::CURRENT_VERSION
+            env!("CARGO_PKG_VERSION")
         );
         return;
     }

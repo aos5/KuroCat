@@ -20,7 +20,7 @@ mod privacy;
 mod tray;
 #[cfg(target_os = "macos")]
 mod trackpad;
-mod updater;
+mod offline;
 mod win_autostart;
 #[cfg(windows)]
 mod win7_layered;
@@ -3979,31 +3979,7 @@ fn set_update_banner_open(state: State<'_, AppState>, open: bool) {
 
 #[tauri::command]
 fn get_app_version() -> String {
-    updater::CURRENT_VERSION.to_string()
-}
-
-#[tauri::command]
-fn get_cached_update_info() -> Option<updater::UpdateInfo> {
-    updater::get_cached_update_info()
-}
-
-#[tauri::command]
-async fn check_for_update() -> Result<updater::UpdateInfo, String> {
-    tauri::async_runtime::spawn_blocking(updater::check_latest_update)
-        .await
-        .map_err(|e| format!("检查更新任务异常: {}", e))?
-}
-
-#[tauri::command]
-async fn install_update(app: AppHandle, info: updater::UpdateInfo) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || updater::perform_update_install(&app, info))
-        .await
-        .map_err(|e| format!("安装更新任务异常: {}", e))?
-}
-
-#[tauri::command]
-fn open_release_page(url: String) {
-    updater::open_url_in_browser(&url);
+    env!("CARGO_PKG_VERSION").to_string()
 }
 
 #[derive(serde::Serialize)]
@@ -8584,6 +8560,7 @@ pub fn run() {
     let paused_for_setup = paused_guard.clone();
 
     let run_result = tauri::Builder::default()
+        .plugin(offline::navigation_policy())
         .manage(handover_stage::HandoverStage::default())
         .manage(bubble_headroom::BubbleHeadroom::default())
         .manage(AppState {
@@ -8832,7 +8809,6 @@ pub fn run() {
             start_storage_watcher(handle.clone());
             #[cfg(windows)]
             win_start_single_instance_wake_listener(handle.clone());
-            updater::start_background_update_checker(handle.clone());
             std::thread::spawn(|| {
                 companion_hooks::repair_legacy_companion_hooks_on_startup();
             });
@@ -9033,10 +9009,6 @@ pub fn run() {
             save_window_pos,
             reset_position,
             create_desktop_shortcut,
-            get_cached_update_info,
-            check_for_update,
-            install_update,
-            open_release_page,
             handover_stage::begin_handover_stage,
             handover_stage::end_handover_stage,
             bubble_headroom::set_agent_bubble_headroom,

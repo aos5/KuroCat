@@ -1,5 +1,13 @@
 param([Parameter(Mandatory)][string]$Executable)
 $ErrorActionPreference = 'Stop'
+# Use a disposable profile for this test, without touching the runner's existing settings.
+$profileDir = Join-Path ([System.IO.Path]::GetTempPath()) ("kurocat-smoke-" + [guid]::NewGuid())
+$env:APPDATA = Join-Path $profileDir 'Roaming'
+$env:LOCALAPPDATA = Join-Path $profileDir 'Local'
+$dataDir = New-Item -ItemType Directory -Force (Join-Path $env:APPDATA 'kuro-cat-pet')
+@{ scale = 0.8; alwaysOnTop = $true; clickThroughLocked = $false; showKeyBubbles = $true;
+   soundEnabled = $false; autostart = $false; mcpEnabled = $true; obsEnabled = $true
+} | ConvertTo-Json | Set-Content -Encoding utf8NoBOM (Join-Path $dataDir.FullName 'settings.json')
 $app = Start-Process -FilePath (Resolve-Path $Executable) -PassThru
 try {
     $deadline = [DateTime]::UtcNow.AddSeconds(45)
@@ -27,7 +35,7 @@ public static class PetWindows {
             if (owner == pid && IsWindowVisible(h)) {
                 var title = new StringBuilder(128);
                 GetWindowText(h, title, title.Capacity);
-                found = title.ToString() == "KuroCat Private";
+                found = title.ToString() == "KuroCat";
             }
             return !found;
         }, IntPtr.Zero);
@@ -42,8 +50,16 @@ public static class PetWindows {
     Start-Sleep -Seconds 3
     if ($app.HasExited) { throw 'Pet stopped after window creation' }
     $listeners = @(Get-NetTCPConnection -State Listen | Where-Object OwningProcess -eq $app.Id)
-    if ($listeners.Count) { throw "Unexpected application listening port(s): $($listeners.LocalPort)" }
-    Write-Host 'Windows x64 startup passed. Pet window visible. No application TCP listeners.'
+    foreach ($listener in $listeners) {
+        if ($listener.LocalAddress -notin @('127.0.0.1', '::1')) { throw "Non-loopback listener: $($listener.LocalAddress)" }
+    }
+    $health = Invoke-RestMethod 'http://127.0.0.1:27420/health' -NoProxy
+    $request = '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+    $tools = Invoke-RestMethod 'http://127.0.0.1:27420/mcp' -Method Post -ContentType 'application/json' -Body $request -NoProxy
+    if ('list_cats' -notin $tools.result.tools.name) { throw 'Local MCP cat tools unavailable' }
+    $obs = Invoke-WebRequest 'http://127.0.0.1:27421/obs' -NoProxy
+    if ($obs.Content -notmatch 'kuro-obs-token') { throw 'OBS transparent source missing session token' }
+    Write-Host 'Windows x64 startup passed. Pet window visible, MCP and OBS active on loopback.'
 } finally {
     if (-not $app.HasExited) { Stop-Process -Id $app.Id }
 }

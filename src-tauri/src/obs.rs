@@ -174,6 +174,37 @@ pub fn obs_url(port: u16) -> String {
     format!("http://127.0.0.1:{}/obs", p)
 }
 
+pub fn open_in_browser(port: u16) {
+    let url = obs_url(port);
+    #[cfg(windows)]
+    {
+        use std::ptr::{null, null_mut};
+        use windows_sys::Win32::UI::Shell::ShellExecuteW;
+        use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+        let op: Vec<u16> = "open\0".encode_utf16().collect();
+        let target: Vec<u16> = url.encode_utf16().chain(std::iter::once(0)).collect();
+        unsafe {
+            ShellExecuteW(
+                null_mut(),
+                op.as_ptr(),
+                target.as_ptr(),
+                null(),
+                null(),
+                SW_SHOWNORMAL,
+            );
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = std::process::Command::new("/usr/bin/open").arg(url).spawn();
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let _ = std::process::Command::new("xdg-open").arg(url).spawn();
+    }
+}
+
 pub fn set_privacy_active(active: bool) {
     OBS_PRIVACY_ACTIVE.store(active, Ordering::Relaxed);
     broadcast_raw("privacy", if active { "true" } else { "false" });

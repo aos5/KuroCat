@@ -5,7 +5,6 @@ use crate::cats::{all_cats, CatSkinConfig};
 use crate::config::{save_settings, set_windows_autostart, AppSettings};
 use crate::gtk_shell::{init_tray, set_tray_menu, TrayItemSpec};
 use crate::i18n::{platform_click_through_key, t, tf};
-use crate::updater::CURRENT_VERSION;
 use crate::AppState;
 use std::sync::atomic::Ordering;
 use tauri::{AppHandle, Emitter, Manager};
@@ -257,11 +256,6 @@ pub fn build_tray_items(s: &AppSettings, paused: bool) -> Vec<TrayItemSpec> {
     items.push(TrayItemSpec::submenu_end());
 
     items.push(TrayItemSpec::separator());
-    items.push(TrayItemSpec::item(
-        "check_update",
-        tf(lang, "tray.check_update", &[("ver", CURRENT_VERSION.to_string())]),
-        true,
-    ));
     items.push(TrayItemSpec::item("quit", t(lang, "tray.quit"), true));
 
     items
@@ -367,66 +361,6 @@ pub fn handle_tray_action(app: &AppHandle, id: &str) {
         }
         "desktop_shortcut" => {
             let _ = crate::config::create_desktop_shortcut();
-        }
-        "check_update" => {
-            let app_clone = app.clone();
-            let lang = app
-                .state::<AppState>()
-                .settings
-                .lock()
-                .unwrap()
-                .language
-                .clone();
-            crate::app::set_pet_visible(app, true);
-            let _ = app_clone.emit(
-                "kuro-update-status",
-                crate::updater::UpdateProgressEvent {
-                    stage: "checking".to_string(),
-                    message: t(&lang, "toast.checking"),
-                    info: None,
-                },
-            );
-            std::thread::spawn(move || match crate::updater::check_latest_update() {
-                Ok(info) => {
-                    let (stage, msg) = if info.has_update {
-                        (
-                            "available",
-                            tf(
-                                &lang,
-                                "toast.available",
-                                &[("ver", info.latest_version.clone())],
-                            ),
-                        )
-                    } else {
-                        (
-                            "up_to_date",
-                            tf(
-                                &lang,
-                                "toast.up_to_date",
-                                &[("ver", info.current_version.clone())],
-                            ),
-                        )
-                    };
-                    let _ = app_clone.emit(
-                        "kuro-update-status",
-                        crate::updater::UpdateProgressEvent {
-                            stage: stage.to_string(),
-                            message: msg,
-                            info: Some(info),
-                        },
-                    );
-                }
-                Err(err) => {
-                    let _ = app_clone.emit(
-                        "kuro-update-status",
-                        crate::updater::UpdateProgressEvent {
-                            stage: "error".to_string(),
-                            message: err,
-                            info: None,
-                        },
-                    );
-                }
-            });
         }
         "quit" => {
             crate::app::quit_app(app);

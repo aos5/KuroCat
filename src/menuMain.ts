@@ -76,25 +76,6 @@ interface AppSettings {
   treatFedCount?: number;
 }
 
-interface UpdateInfo {
-  currentVersion: string;
-  latestVersion: string;
-  hasUpdate: boolean;
-  releaseUrl: string;
-  assetName: string | null;
-  downloadUrl: string | null;
-  assetSha256: string | null;
-  assetSize: number | null;
-  installKind: string;
-  notesSummary: string;
-}
-
-interface UpdateProgressEvent {
-  stage: 'checking' | 'available' | 'up_to_date' | 'downloading' | 'verifying' | 'installing' | 'error';
-  message: string;
-  info?: UpdateInfo | null;
-}
-
 interface AdminStatus {
   supported: boolean;
   elevated: boolean;
@@ -227,9 +208,6 @@ let resolvedBackendLocale: string | null = null;
 let sliderDragging = false;
 let opacitySliderDragging = false;
 let volumeSliderDragging = false;
-let currentAppVersion = '5.1.7';
-let cachedUpdateInfo: UpdateInfo | null = null;
-let updateBusy = false;
 let activeTab: MenuTabId = 'appearance';
 let breedCollapsed = loadBreedCollapsed();
 let interactCollapsed: Record<InteractSectionId, boolean> = loadInteractCollapsed();
@@ -290,7 +268,6 @@ const mcpCardBodyEl = document.getElementById('mcp-card-body') as HTMLDivElement
 const obsCardBodyEl = document.getElementById('obs-card-body') as HTMLDivElement | null;
 const obsPortPillEl = document.getElementById('obs-port-pill') as HTMLSpanElement | null;
 const liveCardBodyEl = document.getElementById('live-card-body') as HTMLDivElement | null;
-const btnCheckUpdateEl = document.getElementById('btn-check-update') as HTMLButtonElement | null;
 const lockKbdEl = document.getElementById('lock-kbd') as HTMLElement | null;
 const emotionHotkeysKbdEl = document.getElementById('emotion-hotkeys-kbd') as HTMLElement | null;
 const btnPauseHotkeyEl = document.getElementById('btn-pause-hotkey') as HTMLButtonElement | null;
@@ -428,22 +405,6 @@ function switchTab(nextTab: MenuTabId): void {
   });
   if (tabBodyEl) {
     tabBodyEl.scrollTop = 0;
-  }
-}
-
-function renderFooterUpdateState(customLabel?: string, ready = false): void {
-  const hint = document.getElementById('update-hint');
-  const isReady = ready || Boolean(cachedUpdateInfo?.hasUpdate);
-  if (btnCheckUpdateEl) {
-    btnCheckUpdateEl.classList.toggle('update-ready', isReady);
-  }
-  if (!hint) return;
-  if (customLabel) {
-    hint.textContent = customLabel;
-  } else if (cachedUpdateInfo?.hasUpdate) {
-    hint.textContent = `⬆ ${t('menu.update_ready', { ver: cachedUpdateInfo.latestVersion })}`;
-  } else {
-    hint.textContent = t('menu.check_update', { ver: currentAppVersion });
   }
 }
 
@@ -997,9 +958,6 @@ function syncUI(): void {
     headerEl.style.color = activeCat.accentColor || '#c8f538';
   }
 
-  if (!updateBusy) {
-    renderFooterUpdateState();
-  }
 }
 
 async function applySettingsPatch(patch: Partial<AppSettings>): Promise<void> {
@@ -1133,52 +1091,6 @@ async function createDesktopShortcut(): Promise<void> {
         hint.textContent = t('menu.desktop_shortcut_short');
       }, 1800);
     }
-  }
-}
-
-async function triggerManualUpdateCheck(): Promise<void> {
-  if (updateBusy) return;
-  if (cachedUpdateInfo?.hasUpdate) {
-    if (cachedUpdateInfo.downloadUrl) {
-      updateBusy = true;
-      renderFooterUpdateState(t('menu.checking_short'), true);
-      closeMenu();
-      try {
-        await invoke('install_update', { info: cachedUpdateInfo });
-      } catch {
-        updateBusy = false;
-        renderFooterUpdateState();
-      }
-      return;
-    }
-    if (cachedUpdateInfo.releaseUrl) {
-      void invoke('open_release_page', { url: cachedUpdateInfo.releaseUrl });
-      closeMenu();
-      return;
-    }
-  }
-
-  updateBusy = true;
-  renderFooterUpdateState(t('menu.checking_short'), false);
-  try {
-    const info = await invoke<UpdateInfo>('check_for_update');
-    updateBusy = false;
-    if (info.hasUpdate) {
-      cachedUpdateInfo = info;
-      renderFooterUpdateState(`⬆ ${t('menu.update_ready', { ver: info.latestVersion })}`, true);
-    } else {
-      cachedUpdateInfo = info;
-      renderFooterUpdateState(`✓ v${info.currentVersion}`, false);
-      setTimeout(() => {
-        renderFooterUpdateState();
-      }, 2200);
-    }
-  } catch {
-    updateBusy = false;
-    renderFooterUpdateState('⚠ Retry', false);
-    setTimeout(() => {
-      renderFooterUpdateState();
-    }, 2200);
   }
 }
 
@@ -1543,9 +1455,6 @@ async function bootstrap(): Promise<void> {
           void invoke('reset_position');
           closeMenu();
           break;
-        case 'check-update':
-          void triggerManualUpdateCheck();
-          break;
         case 'quit':
           void invoke('quit_app');
           break;
@@ -1711,8 +1620,6 @@ async function bootstrap(): Promise<void> {
     const [
       loadedSettings,
       loadedCats,
-      ver,
-      cachedUpd,
       resolvedLoc,
       loadedAdmin,
       loadedRuntime,
@@ -1720,8 +1627,6 @@ async function bootstrap(): Promise<void> {
     ] = await Promise.all([
       invoke<AppSettings>('get_settings'),
       invoke<CatSkinConfig[]>('get_cats'),
-      invoke<string>('get_app_version'),
-      invoke<UpdateInfo | null>('get_cached_update_info').catch(() => null),
       invoke<string>('get_resolved_locale').catch(() => ''),
       invoke<AdminStatus>('get_admin_status').catch(() => ({ supported: false, elevated: false })),
       invoke<PetRuntimeStatus>('get_pet_runtime_status').catch(() => ({
@@ -1740,12 +1645,6 @@ async function bootstrap(): Promise<void> {
     displaySelectorState = loadedDisplays;
     if (Array.isArray(loadedCats) && loadedCats.length > 0) {
       catList = loadedCats;
-    }
-    if (ver) {
-      currentAppVersion = ver;
-    }
-    if (cachedUpd) {
-      cachedUpdateInfo = cachedUpd;
     }
     if (resolvedLoc) {
       resolvedBackendLocale = resolvedLoc;
@@ -1834,10 +1733,8 @@ async function bootstrap(): Promise<void> {
   await setActiveLocaleAsync(settings.language, resolvedBackendLocale);
   onLocaleLoaded(() => {
     syncUI();
-    renderFooterUpdateState();
   });
   syncUI();
-  renderFooterUpdateState();
   switchTab(activeTab);
   resolveInitReady();
 
@@ -2114,32 +2011,11 @@ async function bootstrap(): Promise<void> {
     }
   });
 
-  await listen<UpdateProgressEvent>('kuro-update-status', (ev) => {
-    if (ev.payload.info) {
-      cachedUpdateInfo = ev.payload.info;
-    }
-    if (ev.payload.stage === 'available' && cachedUpdateInfo?.hasUpdate) {
-      updateBusy = false;
-      renderFooterUpdateState();
-    } else if (
-      ev.payload.stage === 'downloading' ||
-      ev.payload.stage === 'verifying' ||
-      ev.payload.stage === 'installing'
-    ) {
-      updateBusy = true;
-      renderFooterUpdateState(t('menu.checking_short'), true);
-    } else if (ev.payload.stage === 'up_to_date' || ev.payload.stage === 'error') {
-      updateBusy = false;
-      renderFooterUpdateState();
-    }
-  });
-
   await listen('kuro-menu-opened', async () => {
     try {
       const [
         latestSettings,
         latestCats,
-        cachedUpd,
         resolvedLoc,
         hkStatus,
         latestRuntime,
@@ -2147,7 +2023,6 @@ async function bootstrap(): Promise<void> {
       ] = await Promise.all([
         invoke<AppSettings>('get_settings'),
         invoke<CatSkinConfig[]>('get_cats'),
-        invoke<UpdateInfo | null>('get_cached_update_info').catch(() => null),
         invoke<string>('get_resolved_locale').catch(() => ''),
         invoke<string>('get_pause_hotkey_status').catch(() => 'active'),
         invoke<PetRuntimeStatus>('get_pet_runtime_status').catch(() => petRuntimeStatus),
@@ -2170,14 +2045,10 @@ async function bootstrap(): Promise<void> {
       if (Array.isArray(latestCats) && latestCats.length > 0) {
         catList = latestCats;
       }
-      if (cachedUpd) {
-        cachedUpdateInfo = cachedUpd;
-      }
       if (resolvedLoc) {
         resolvedBackendLocale = resolvedLoc;
       }
       syncUI();
-      renderFooterUpdateState();
       if (tabBodyEl) tabBodyEl.scrollTop = 0;
     } catch {}
   });

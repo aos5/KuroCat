@@ -1,4 +1,4 @@
-name: Windows privacy desktop pet
+name: Windows offline desktop pet
 on:
   push:
     branches: [privacy-windows]
@@ -15,12 +15,15 @@ jobs:
           node-version: 24
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
       - run: npm ci
-      - run: npm run build:private-windows
-      - name: Check Windows startup
+      - run: npm run tauri -- build --no-bundle
+      - name: Verify desktop and loopback integrations
         shell: pwsh
-        run: ./private-windows/smoke.ps1 -Executable ./private-windows/src-tauri/target/release/kurocat-private.exe
+        run: ./scripts/test-windows-offline.ps1 -Executable ./src-tauri/target/release/KuroCat.exe
       - uses: actions/upload-artifact@v4
         with:
-          name: KuroCat-Private-Windows-x64
-          path: private-windows/src-tauri/target/release/kurocat-private.exe
+          name: KuroCat-Offline-Windows-x64
+          path: src-tauri/target/release/KuroCat.exe

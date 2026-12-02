@@ -12,7 +12,7 @@ use crate::config::{
 use crate::gtk_shell::{self, GtkWindowManager, WindowCreateOptions};
 use crate::handover_stage::{self, HandoverStage};
 use crate::linux_webview::{build_linux_input_region_shape, LinuxInputRegionSpec};
-use crate::{game_detect, gamepad, input_hook, mcp, obs, privacy, tray, updater};
+use crate::{game_detect, gamepad, input_hook, mcp, obs, privacy, tray};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -2100,7 +2100,7 @@ pub fn dispatch_ipc_command(app: &AppHandle, label: &str, cmd: &str, args: Value
             let cats = all_cats();
             IpcReply::Json(serde_json::to_string(&cats).unwrap_or_else(|_| "[]".into()))
         }
-        "get_app_version" => json_ok(json!(updater::CURRENT_VERSION)),
+        "get_app_version" => json_ok(json!(env!("CARGO_PKG_VERSION"))),
         "get_resolved_locale" => json_ok(json!(crate::i18n::detect_system_locale())),
         "get_admin_status" => IpcReply::Json(
             serde_json::to_string(&AdminStatus {
@@ -2416,30 +2416,6 @@ pub fn dispatch_ipc_command(app: &AppHandle, label: &str, cmd: &str, args: Value
             state.update_banner_open.store(open, Ordering::Relaxed);
             json_ok(Value::Null)
         }
-        "get_cached_update_info" => {
-            let info = updater::get_cached_update_info();
-            IpcReply::Json(serde_json::to_string(&info).unwrap_or_else(|_| "null".into()))
-        }
-        "check_for_update" => match updater::check_latest_update() {
-            Ok(info) => IpcReply::Json(serde_json::to_string(&info).unwrap_or_else(|_| "{}".into())),
-            Err(e) => IpcReply::Error(e),
-        },
-        "install_update" => {
-            let raw = args.get("info").cloned().unwrap_or(Value::Null);
-            match serde_json::from_value::<updater::UpdateInfo>(raw) {
-                Ok(info) => match updater::perform_update_install(app, info) {
-                    Ok(()) => json_ok(Value::Null),
-                    Err(e) => IpcReply::Error(e),
-                },
-                Err(e) => IpcReply::Error(format!("Invalid UpdateInfo: {}", e)),
-            }
-        }
-        "open_release_page" => {
-            if let Some(url) = args.get("url").and_then(|v| v.as_str()) {
-                updater::open_url_in_browser(url);
-            }
-            json_ok(Value::Null)
-        }
         "begin_handover_stage" => {
             let stage_id = args.get("stageId").and_then(|v| v.as_u64()).unwrap_or(0);
             match tauri::async_runtime::block_on(handover_stage::begin_handover_stage(
@@ -2638,7 +2614,6 @@ pub fn run_kylin_app() -> Result<(), String> {
     start_hit_test_loop(app.clone());
     start_storage_watcher(app.clone());
     start_periodic_memory_trim(app.clone());
-    updater::start_background_update_checker(app.clone());
 
     // Start local HTTP MCP + Hook server
     let http_handle = app.clone();

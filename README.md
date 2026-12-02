@@ -1,24 +1,20 @@
-# KuroCat Private
+# KuroCat 离线版
 
-Windows 10/11 x64 桌面打字猫，基于 KuroCat v5.1.8 的 Canvas 2D、Three.js 3D 渲染器和六款猫咪皮肤。这个分支使用独立的 Windows 宿主。上游原版说明见 [README.upstream.md](README.upstream.md)。
+基于 KuroCat v5.1.8 的完整 Windows 10/11 x64 桌宠。保留原有 3D/2D 渲染、真实键位与鼠标联动、密码框捂眼、皮肤、手柄、多屏、托盘和本机 AI/直播接口。右键小猫或托盘图标即可设置。
 
-双击 `KuroCat-Private.exe` 启动。系统需要 Microsoft Edge WebView2 Runtime。按住猫拖动，轻点摸猫；右键猫或系统托盘图标可暂停键盘感应、切换 2D、换猫和退出。偏好只在当前进程内生效。
+桌宠使用内嵌页面和本地素材。这个分支移除了上游的在线更新检查、下载、安装和发布页入口；Windows WebView2 仅加载本地应用资源。OBS 浏览器源、本机 HTTP MCP、stdio MCP 和 Agent Hooks 继续可用。HTTP 服务绑定回环地址。用户连接的 AI 客户端或开启推流的 OBS 各自管理向外发送的数据。系统 WebView2 的安装和系统级更新由 Windows 管理。
 
-## 数据如何流动
+下载本分支的 Windows 构建产物，解压后双击 `KuroCat-Offline.exe`。需要已经安装 Microsoft Edge WebView2 Runtime。已有原版时请先从托盘退出；为兼容已有皮肤与设置，本版沿用原版的本地数据目录和单实例机制。
 
-- 宿主订阅本会话的键盘活动。每次收到 Windows 的输入通知时只检查消息类型，每 90 毫秒最多发送一个空事件。渲染器按固定顺序选择动画落点。按下与松开都可能触发通知，动画不代表实际键位或准确次数。暂停会撤销设备注册。
-- 鼠标互动限于桌宠窗口。宿主不查询其他窗口的焦点、标题、密码框、屏幕内容或剪贴板，也不记录输入。
-- 安装包中使用的 Windows 入口仅包含动画、托盘及窗口操作。应用没有 MCP、OBS、Agent Hooks、自动更新、遥测和开机自启代码。资源均内嵌。系统 WebView2 运行时由 Microsoft 单独维护，可能创建自己的缓存或执行系统级联网操作。
+## 从源码构建
 
-## 构建 Windows x64
-
-在具备 Node.js、Rust stable 的 MSVC x64 工具链和 Visual Studio C++ Build Tools 的 Windows 系统上运行以下命令。
+在 Windows x64 上准备 Node.js、Rust stable、MSVC C++ Build Tools 和 WebView2，再运行以下命令。
 
 ```sh
 npm ci
-npm run build:private-windows
+npm run tauri -- build --no-bundle
 ```
 
-输出为 `private-windows/src-tauri/target/release/kurocat-private.exe`。Windows 上的 `npm run tauri:build` 同样使用这个宿主。独立编译桌宠页面可运行 `npm run build:private-web`。仓库中的 Android、Linux 和 macOS 入口仍对应上游实现。
+产物为 `src-tauri/target/release/KuroCat.exe`。运行时不需要 Node 或 Rust。编译时需要获取依赖。其他平台的发行产物没有在本次 Windows 交付中验证。
 
-[上游项目](https://github.com/qianyiai/KuroCat) · [许可](LICENSE)
+[上游功能说明](README.upstream.md) · [源码许可](LICENSE)

@@ -705,17 +705,6 @@ fn build_tray_menu(
             ],
         )?
     };
-    let check_update = MenuItem::with_id(
-        app,
-        "check_update",
-        tf(
-            lang,
-            "tray.check_update",
-            &[("ver", crate::updater::CURRENT_VERSION.to_string())],
-        ),
-        true,
-        None::<&str>,
-    )?;
     let quit = MenuItem::with_id(app, "quit", t(lang, "tray.quit"), true, None::<&str>)?;
 
     // Consolidate appearance/scale/keyboard/tail/interaction toggles into one clean submenu
@@ -809,7 +798,6 @@ fn build_tray_menu(
             &obs_menu,
             &system_menu,
             &sep2,
-            &check_update,
             &quit,
         ],
     )?;
@@ -829,7 +817,6 @@ fn build_tray_menu(
             &obs_menu,
             &system_menu,
             &sep2,
-            &check_update,
             &quit,
         ],
     )?;
@@ -1426,7 +1413,7 @@ pub fn setup_tray(app: &AppHandle, initial: &AppSettings) -> tauri::Result<()> {
                         sync_checkmarks(&updated);
                         let _ = app.emit("kuro-settings", updated);
                     }
-                    crate::updater::open_url_in_browser(&crate::obs::obs_url(port));
+                    crate::obs::open_in_browser(port);
                 }
                 "live_capture_toggle" => {
                     let (prev_hide, updated) = {
@@ -1563,52 +1550,6 @@ pub fn setup_tray(app: &AppHandle, initial: &AppSettings) -> tauri::Result<()> {
                 #[cfg(target_os = "macos")]
                 "mac_open_accessibility" => {
                     crate::input_hook::macos_hook::open_macos_privacy_pane("accessibility");
-                }
-                "check_update" => {
-                    let app_clone = app.clone();
-                    let lang = state.settings.lock().unwrap().language.clone();
-                    set_pet_visible(app, true);
-                    let _ = app_clone.emit(
-                        "kuro-update-status",
-                        crate::updater::UpdateProgressEvent {
-                            stage: "checking".to_string(),
-                            message: t(&lang, "toast.checking"),
-                            info: None,
-                        },
-                    );
-                    std::thread::spawn(move || match crate::updater::check_latest_update() {
-                        Ok(info) => {
-                            let (stage, msg) = if info.has_update {
-                                (
-                                    "available",
-                                    tf(&lang, "toast.available", &[("ver", info.latest_version.clone())]),
-                                )
-                            } else {
-                                (
-                                    "up_to_date",
-                                    tf(&lang, "toast.up_to_date", &[("ver", info.current_version.clone())]),
-                                )
-                            };
-                            let _ = app_clone.emit(
-                                "kuro-update-status",
-                                crate::updater::UpdateProgressEvent {
-                                    stage: stage.to_string(),
-                                    message: msg,
-                                    info: Some(info),
-                                },
-                            );
-                        }
-                        Err(err) => {
-                            let _ = app_clone.emit(
-                                "kuro-update-status",
-                                crate::updater::UpdateProgressEvent {
-                                    stage: "error".to_string(),
-                                    message: err,
-                                    info: None,
-                                },
-                            );
-                        }
-                    });
                 }
                 "reset_pos" => reset_window_position(app),
                 "quit" => {
