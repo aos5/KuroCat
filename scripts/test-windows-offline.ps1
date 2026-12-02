@@ -2,11 +2,12 @@ param([Parameter(Mandatory)][string]$Executable)
 $ErrorActionPreference = 'Stop'
 # Use a disposable profile for this test, without touching the runner's existing settings.
 $profileDir = Join-Path ([System.IO.Path]::GetTempPath()) ("kurocat-smoke-" + [guid]::NewGuid())
+$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=27439'
 $env:APPDATA = Join-Path $profileDir 'Roaming'
 $env:LOCALAPPDATA = Join-Path $profileDir 'Local'
 $dataDir = New-Item -ItemType Directory -Force (Join-Path $env:APPDATA 'kuro-cat-pet')
 @{ scale = 0.8; alwaysOnTop = $true; clickThroughLocked = $false; showKeyBubbles = $true;
-   soundEnabled = $false; autostart = $false; mcpEnabled = $true; obsEnabled = $true
+   renderMode = '2d'; soundEnabled = $false; autostart = $false; mcpEnabled = $true; obsEnabled = $true
 } | ConvertTo-Json | Set-Content -Encoding utf8NoBOM (Join-Path $dataDir.FullName 'settings.json')
 $app = Start-Process -FilePath (Resolve-Path $Executable) -PassThru
 try {
@@ -59,6 +60,8 @@ public static class PetWindows {
     if ('list_cats' -notin $tools.result.tools.name) { throw 'Local MCP cat tools unavailable' }
     $obs = Invoke-WebRequest 'http://127.0.0.1:27421/obs' -NoProxy
     if ($obs.Content -notmatch 'kuro-obs-token') { throw 'OBS transparent source missing session token' }
+    node (Join-Path $PSScriptRoot 'test-offline-webview.mjs')
+    if ($LASTEXITCODE -ne 0) { throw 'Desktop WebView test failed' }
     Write-Host 'Windows x64 startup passed. Pet window visible, MCP and OBS active on loopback.'
 } finally {
     if (-not $app.HasExited) { Stop-Process -Id $app.Id }

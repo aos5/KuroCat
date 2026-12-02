@@ -7925,11 +7925,6 @@ fn win_configure_local_webview2_runtime() {
 static WINDOWS_JOB_HANDLE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 #[cfg(windows)]
-pub(crate) fn win_has_kill_on_close_job() -> bool {
-    WINDOWS_JOB_HANDLE.load(Ordering::Relaxed) != 0
-}
-
-#[cfg(windows)]
 const WIN_JOB_LIMIT_FLAGS: u32 = {
     use windows_sys::Win32::System::JobObjects::{
         JOB_OBJECT_LIMIT_BREAKAWAY_OK, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
