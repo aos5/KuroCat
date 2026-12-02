@@ -1,0 +1,26 @@
+name: Windows privacy desktop pet
+on:
+  push:
+    branches: [privacy-windows]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm run build:private-windows
+      - name: Check Windows startup
+        shell: pwsh
+        run: ./private-windows/smoke.ps1 -Executable ./private-windows/src-tauri/target/release/kurocat-private.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KuroCat-Private-Windows-x64
+          path: private-windows/src-tauri/target/release/kurocat-private.exe
