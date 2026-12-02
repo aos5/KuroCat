@@ -447,6 +447,8 @@ export class FurShaderSystem {
       uCalico: { value: 0 },
       uTuxedo: { value: 0 },
       uYuanbaoCoat: { value: 0 },
+      uDeskReach: { value: new THREE.Vector2() },
+      uWorldToCat: { value: new THREE.Matrix4() },
       uSeatedForelegs: { value: new THREE.Vector2(1, 1) },
       uPoints: { value: 0 },
       uInnerAmt: { value: 0.5 },
@@ -472,6 +474,11 @@ export class FurShaderSystem {
       uBend: { value: new THREE.Vector4(0, 0, 0, 0) }, // (x, z, squash, bellySwell)
       uHeadRot: { value: new THREE.Vector3(-0.04, 0, 0) }, // (pitch, yaw, roll) Euler YXZ
     };
+  }
+
+  public setDeskReach(left: number, right: number, catWorld: THREE.Matrix4): void {
+    (this.uniforms.uDeskReach.value as THREE.Vector2).set(left, right);
+    if (left || right) (this.uniforms.uWorldToCat.value as THREE.Matrix4).copy(catWorld).invert();
   }
 
   public setSeatedForelegs(left: number, right: number): void {
@@ -504,8 +511,15 @@ export class FurShaderSystem {
         attribute vec4 quadPart;
         varying vec4 vQuadPart;
       #endif
-      #ifdef CAT_BODY
+      #ifdef ARM
+        uniform mat4 uWorldToCat;
+        uniform vec2 uDeskReach;
+        varying vec3 vShoulderCoat;
+      #endif
+      #if defined(CAT_BODY) || defined(ARM)
         uniform vec4 uBend;
+      #endif
+      #ifdef CAT_BODY
         uniform vec3 uHeadRot;
       #endif
       varying vec3 vRest;
@@ -590,6 +604,29 @@ export class FurShaderSystem {
         vNormal = normalize(normalMatrix * localNrm);
         vec4 mv = modelViewMatrix * vec4(localPos, 1.0);
         #ifdef ARM
+          vShoulderCoat = vec3(0.0);
+          #ifdef LEFT
+            float reach = uDeskReach.x;
+          #else
+            float reach = uDeskReach.y;
+          #endif
+          if (reach > 0.0) {
+            // Project onto the flank behind the limb. Its own Z coordinate
+            // can be far out over the keyboard even while it covers the bib.
+            vec3 body = (uWorldToCat * modelMatrix * vec4(localPos, 1.0)).xyz;
+            vec3 eye = (uWorldToCat * vec4(cameraPosition, 1.0)).xyz;
+            vec3 ray = normalize(eye - body);
+            float lean = pow(smoothstep(0.14, 1.75, body.y), 1.45);
+            body.xz -= lean * uBend.xy;
+            float radius = mix(0.80, 0.62, smoothstep(0.42, 1.09, body.y));
+            const vec2 ellipse = vec2(1.0, 1.0 / 0.82);
+            vec2 q = body.xz * ellipse, d = ray.xz * ellipse;
+            float aa = max(dot(d, d), 0.001), bb = dot(q, d);
+            float hit = (sqrt(max(0.0, bb*bb - aa*(dot(q,q) - radius*radius))) - bb) / aa;
+            body += ray * hit;
+            body.y /= max(0.7, 1.0 - uBend.z * smoothstep(0.18, 1.98, body.y));
+            vShoulderCoat = body;
+          }
           ${ARM_ROOT_PUSH_GLSL}
         #endif
         vViewDir = normalize(-mv.xyz);
@@ -600,6 +637,10 @@ export class FurShaderSystem {
     const fragmentShader = `
       uniform vec3 uFur, uLight, uDark, uPatchA, uPatchB, uPoint, uInner, uPawColor, uEarOuter, uEarTip, uArmColor, uTailBase, uTailTip;
       uniform vec2 uSeatedForelegs;
+      #ifdef ARM
+        uniform vec2 uDeskReach;
+        varying vec3 vShoulderCoat;
+      #endif
       uniform float uYuanbaoCoat, uStripes, uMuzzle, uBib, uCalico, uTuxedo, uPoints, uInnerAmt, uShade, uIsDarkFur, uEarOuterAmt, uEarTipAmt, uArmColorAmt, uTailBaseAmt, uTailTipAmt, uTailStripes;
       uniform int uSpotCount;
       uniform vec4 uSpotPos[${MAX_CUSTOM_SPOTS}];
@@ -631,6 +672,17 @@ export class FurShaderSystem {
         return 1.0 - smoothstep(fill * 0.5 - 0.03, fill * 0.5, d);
       }
 
+      float chestBib(vec3 p, float ang) {
+        float bibW = mix(0.46, 0.74, smoothstep(0.45, 1.35, p.y));
+        float forelegHeight = smoothstep(0.38, 0.66, p.y) * (1.0 - smoothstep(0.68, 1.01, p.y));
+        bibW += (mix(-0.20, 0.21, smoothstep(0.16, 0.80, p.y)) - 0.17 * forelegHeight * (p.x < 0.0 ? uSeatedForelegs.x : uSeatedForelegs.y)) * uYuanbaoCoat;
+        return (1.0 - smoothstep(bibW * 0.88, bibW, ang)) * (1.0 - smoothstep(1.30, 1.48, p.y));
+      }
+      float smokeBars(vec3 p) {
+        float phase = p.y * 21.0 + 2.2 * sin(p.z * 4.1 + p.y) + 0.5 * p.x;
+        return 0.57 * smoothstep(0.27, 0.59, abs(p.x)) * smoothstep(0.05, 0.91, cos(phase));
+      }
+
       void main() {
         vec3 col = uFur;
         vec3 p = vRest;
@@ -639,8 +691,10 @@ export class FurShaderSystem {
         #ifdef ARM
           #ifdef LEFT
             float restWeight = uSeatedForelegs.x;
+            float deskReach = uDeskReach.x;
           #else
             float restWeight = uSeatedForelegs.y;
+            float deskReach = uDeskReach.y;
           #endif
         #endif
 
@@ -676,11 +730,10 @@ export class FurShaderSystem {
                                 * (1.0 - smoothstep(0.26, 0.42, q.y))
                                 * smoothstep(0.12, 0.36, hp.z);
                 if (uYuanbaoCoat > 0.5) {
-                  float center = 0.035 + 0.065 * q.y;
-                  float width = 0.085 * (1.0 - smoothstep(0.30, 0.70, q.y)) + 0.44 * pow(max(0.0, 0.22 - q.y), 1.4);
-                  blazePeak = (1.0 - smoothstep(width, width + 0.035, abs(q.x - center)))
-                            * (1.0 - smoothstep(0.62, 0.70, q.y))
-                            * smoothstep(0.12, 0.36, hp.z);
+                  // A rounded crown gently widens toward the nose on both sides.
+                  float width = mix(0.101, 0.078, smoothstep(0.05, 0.49, q.y)) + 0.44 * pow(max(0.0, 0.22 - q.y), 1.4);
+                  vec2 crown = vec2(q.x / width, max(0.0, q.y - 0.43) / 0.15);
+                  blazePeak = (1.0 - smoothstep(0.86, 1.13, length(crown))) * smoothstep(0.12, 0.36, hp.z);
                 }
                 light = max(light, max(m, blazePeak) * uTuxedo * headZone);
               }
@@ -698,9 +751,7 @@ export class FurShaderSystem {
 
           if (uYuanbaoCoat > 0.5) {
             // Sparse smoke bars follow the side of the ribcage and bend around the shoulder.
-            float flank = smoothstep(0.27, 0.59, abs(p.x)) * torsoZone;
-            float phase = p.y * 21.0 + 2.2 * sin(p.z * 4.1 + p.y) + 0.5 * p.x;
-            dark = max(dark, 0.57 * flank * smoothstep(0.05, 0.91, cos(phase)));
+            dark = max(dark, smokeBars(p) * torsoZone);
             vec2 cheek = vec2(abs(hp.x), hp.y);
             float cheekBars = smoothstep(0.40, 0.92, cos(cheek.y * 34.0 - cheek.x * 7.0));
             float cheekArea = smoothstep(0.44, 0.72, cheek.x) * (1.0 - smoothstep(0.04, 0.23, abs(cheek.y + 0.09)));
@@ -712,10 +763,7 @@ export class FurShaderSystem {
           if (uBib > 0.01 || uTuxedo > 0.01 || uStripes > 0.01 || uCalico > 0.01 || (uPoints > 0.5 && uTuxedo > 0.5)) {
             float ang = abs(atan(p.x, p.z));
             if (uBib > 0.01 || uTuxedo > 0.01 || uCalico > 0.01) {
-              float bibW = mix(0.46, 0.74, smoothstep(0.45, 1.35, p.y));
-              float forelegHeight = smoothstep(0.38, 0.66, p.y) * (1.0 - smoothstep(0.68, 1.01, p.y));
-              bibW += (mix(-0.20, 0.21, smoothstep(0.16, 0.80, p.y)) - 0.17 * forelegHeight * (p.x < 0.0 ? uSeatedForelegs.x : uSeatedForelegs.y)) * uYuanbaoCoat;
-              bib = (1.0 - smoothstep(bibW * 0.88, bibW, ang)) * (1.0 - smoothstep(1.30, 1.48, p.y));
+              bib = chestBib(p, ang);
               light = max(light, bib * max(uBib, uTuxedo));
             }
 
@@ -800,6 +848,15 @@ export class FurShaderSystem {
             float patchLength = smoothstep(0.10, 0.32, vAlong) *
                                 (1.0 - smoothstep(cuff - 0.09, cuff + 0.05, vAlong));
             light = mix(activeLight, 1.0 - 0.96 * flankPatch * patchLength, restWeight);
+            if (deskReach > 0.0) {
+              // Continue the flank stripes or white bib through the join, then
+              // ease back to the painted sock along the existing forearm.
+              float bodyCoat = 1.0 - smoothstep(0.24, 0.51, vAlong);
+              float ang = abs(atan(vShoulderCoat.x, vShoulderCoat.z));
+              float sock = smoothstep(activeCuff - 0.06, activeCuff + 0.06, vAlong);
+              light = mix(light, mix(sock, chestBib(vShoulderCoat, ang), bodyCoat), deskReach);
+              dark = mix(dark, smokeBars(vShoulderCoat), bodyCoat * deskReach);
+            }
           }
           // Siamese (uPoints && !uTuxedo): smooth toasted-cream flank -> chocolate stockings;
           // Ragdoll (uPoints && uTuxedo): snow-white mitten arms + signature warm taupe oval spot on viewer's RIGHT forearm!
@@ -968,6 +1025,7 @@ export class FurShaderSystem {
             #ifdef ARM
               // Fade the rim into the adjoining chest at the shoulder.
               rimShadow *= mix(1.0, smoothstep(0.25, 0.78, vAlong), restWeight);
+              rimShadow *= 1.0 - deskReach * (1.0 - smoothstep(0.24, 0.51, vAlong));
             #endif
             col *= 1.0 - rimShadow;
             #ifdef PAW

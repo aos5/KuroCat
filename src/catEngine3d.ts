@@ -64,6 +64,7 @@ interface PawTrack3D {
   down: boolean;
   lastActive: number;
   tuckWeight: number;
+  deskReach: number;
 }
 
 interface Popup3D {
@@ -1899,6 +1900,7 @@ export class KuroCatEngine3D {
         down: false,
         lastActive: -100,
         tuckWeight: 1,
+        deskReach: 0,
       };
     };
     this.paws = { L: mkTrack(-1), R: mkTrack(1) };
@@ -3212,9 +3214,13 @@ export class KuroCatEngine3D {
     return this.tmpPawLocal.set(side * 0.24, 0.16 - sleep * 0.06, 0.54);
   }
 
-  private seatedShoulder(base: THREE.Vector3, side: number, tuck: number, out: THREE.Vector3): void {
+  private seatedShoulder(base: THREE.Vector3, side: number, tuck: number, out: THREE.Vector3, deskReach = 0): void {
     if (this.currentSkin?.id === 'xiaoyuanbao') {
       this.tmpPawLocal.set(side * 0.32, 1.04, 0.31).lerp(base, 1 - tuck);
+      // Bury the reaching shoulder inside the ribcage; keep the paw target on the desk.
+      this.tmpPawLocal.x -= side * 0.075 * deskReach;
+      this.tmpPawLocal.y += 0.12 * deskReach;
+      this.tmpPawLocal.z -= 0.045 * deskReach;
       this.attachLocal(this.tmpPawLocal, out);
     } else {
       this.attachLocal(base, out);
@@ -3224,6 +3230,8 @@ export class KuroCatEngine3D {
   /** Snaps the live seated cat (body deform, head, ears, eyes, arms, tail) into its neutral idle rest pose. */
   private resetSeatedRestPose(): void {
     this.furSystem.setSeatedForelegs(1, 1);
+    this.paws.L.deskReach = this.paws.R.deskReach = 0;
+    this.furSystem.setDeskReach(0, 0, this.catRoot.matrixWorld);
     this.catRoot.position.copy(this.homePos);
     this.catRoot.rotation.set(0, 0, 0);
     this.catRoot.scale.setScalar(0.90);
@@ -6551,6 +6559,9 @@ export class KuroCatEngine3D {
         !activeForKnead
           ? 1
           : 0;
+      const reachingDesk = this.currentSkin?.id === 'xiaoyuanbao' && (activeForMouse || activeForKey) ? 1 : 0;
+      paw.deskReach += (reachingDesk - paw.deskReach) * approach(reachingDesk ? 36 : 18, dt);
+      if (paw.deskReach < 0.002) paw.deskReach = 0;
       paw.tuckWeight += (wantTuck - paw.tuckWeight) * approach(wantTuck ? 6.5 : 20, dt);
 
       const tuckHome = this.attachLocal(this.seatedPawLocal(paw.side, this.sleepAmt), this.tmpV3);
@@ -6728,12 +6739,13 @@ export class KuroCatEngine3D {
     updatePaw(this.paws.L, true);
     updatePaw(this.paws.R, false);
     this.furSystem.setSeatedForelegs(this.paws.L.tuckWeight, this.paws.R.tuckWeight);
+    this.furSystem.setDeskReach(this.paws.L.deskReach, this.paws.R.deskReach, this.catRoot.matrixWorld);
 
     const scruffBlend = scruff * peekCalm;
     for (const arm of this.arms) {
       const pawTrack = arm.s < 0 ? this.paws.L : this.paws.R;
       const tuck = pawTrack.tuckWeight;
-      this.seatedShoulder(arm.shoulderLocal, arm.s, tuck, arm.shoulder);
+      this.seatedShoulder(arm.shoulderLocal, arm.s, tuck, arm.shoulder, pawTrack.deskReach);
       arm.hand.copy(pawTrack.pos);
       const onMouse = arm.s < 0 && mousing;
       const reach = arm.shoulder.distanceTo(arm.hand);
@@ -6794,7 +6806,7 @@ export class KuroCatEngine3D {
         },
         // Cute chubby plush kitten arms (keep wrist plump & flush across bezel in Edge-Peek!)
         (u) =>
-          mix(0.118, mix(0.082, 0.094, peek), smoothstep(0.0, 0.88, u)) *
+          mix(0.118 + 0.035 * pawTrack.deskReach, mix(0.082, 0.094, peek), smoothstep(0.0, 0.88 - 0.14 * pawTrack.deskReach, u)) *
           mix(1.0, 0.76, tuck * (1 - u * 0.4)) *
           mix(1.0, 0.88, scruffBlend * (1 - u * 0.35)) *
           mix(1.0, 0.96, peek),

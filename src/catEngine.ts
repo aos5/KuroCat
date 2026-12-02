@@ -1999,6 +1999,7 @@ export class KuroCatEngine {
   private cursorOverCat = false;
   private eyeLookX = 0;
   private eyeLookY = 0;
+  private yuanbaoBib: Path2D | null = null;
   private faceTurnX = 0;
 
   // Staggered 240Hz spring hierarchy: eyes fastest (9.5Hz near-critically damped -> liquid silky!) -> ears (5.2Hz) -> head (2.6Hz) -> spine (1.9Hz)
@@ -8067,7 +8068,7 @@ export class KuroCatEngine {
       ctx.save();
       ctx.globalAlpha = paw.idleWeight;
 
-      if (paw.side === 'right' && this.leftPaw.mode === 'mouse') {
+      if (paw.side === 'right' && this.leftPaw.mode === 'mouse' && this.customSkin?.id !== 'xiaoyuanbao') {
         const sh = this.getLiveShoulder(paw, breath);
         const baseSp = this.spinePoint(1.0, breath);
         this.drawPlumpCatArm(ctx, 'right', sh.x, sh.y + 4, baseSp.x + 30, baseSp.y - 2, 0, true);
@@ -8642,24 +8643,23 @@ export class KuroCatEngine {
       ctx.fillStyle = s.bellyBibColor;
       ctx.beginPath();
       if (s.id === 'xiaoyuanbao') {
-        // Join the white muzzle to the chest as the head tilts over the keys.
-        ctx.save();
-        ctx.translate(hcx, hcy);
-        ctx.rotate(this.headTilt);
-        ctx.moveTo(-36, 19);
-        ctx.quadraticCurveTo(0, 23, 35, 19);
-        ctx.restore();
+        // Keep a copy of the bib in body coordinates to carry its edge over a reaching shoulder.
+        const bib = new Path2D();
+        const cos = Math.cos(this.headTilt), sin = Math.sin(this.headTilt);
+        const jawX = hcx - 36 * cos - 19 * sin, jawY = hcy - 36 * sin + 19 * cos;
+        bib.moveTo(jawX, jawY);
+        bib.quadraticCurveTo(hcx - 23 * sin, hcy + 23 * cos, hcx + 35 * cos - 19 * sin, hcy + 35 * sin + 19 * cos);
         const cx = bibSp.x + purrShift;
-        ctx.bezierCurveTo(cx + 45, midTorso.y - 42, cx + 43, bibSp.y + 25, cx + 13, basePt.y - 9);
-        ctx.quadraticCurveTo(cx, basePt.y - 5, cx - 13, basePt.y - 9);
-        ctx.bezierCurveTo(cx - 51, bibSp.y + 26, cx - 40, midTorso.y - 49,
-          hcx - 36 * Math.cos(this.headTilt) - 19 * Math.sin(this.headTilt),
-          hcy - 36 * Math.sin(this.headTilt) + 19 * Math.cos(this.headTilt));
-        ctx.closePath();
+        bib.bezierCurveTo(cx + 45, midTorso.y - 42, cx + 43, bibSp.y + 25, cx + 13, basePt.y - 9);
+        bib.quadraticCurveTo(cx, basePt.y - 5, cx - 13, basePt.y - 9);
+        bib.bezierCurveTo(cx - 51, bibSp.y + 26, cx - 40, midTorso.y - 49, jawX, jawY);
+        bib.closePath();
+        this.yuanbaoBib = bib;
+        ctx.fill(bib);
       } else {
         ctx.ellipse(bibSp.x + purrShift, bibSp.y, 36, 62, torsoTilt, 0, Math.PI * 2);
+        ctx.fill();
       }
-      ctx.fill();
     }
 
     if (s.pattern === 'tabby' && s.stripeColor) {
@@ -8776,13 +8776,15 @@ export class KuroCatEngine {
         }
         ctx.restore();
         ctx.beginPath();
-        // The slim blaze leans slightly over the nose and opens into the white cheeks.
-        ctx.moveTo(maskShift + 3, -19);
-        ctx.bezierCurveTo(maskShift + 9, -16, maskShift + 4, -1, maskShift + 11, 6);
-        ctx.bezierCurveTo(maskShift + 17, 13, maskShift + 31, 13, maskShift + 37, 18);
-        ctx.bezierCurveTo(maskShift + 32, 38, maskShift - 31, 38, maskShift - 39, 17);
-        ctx.bezierCurveTo(maskShift - 22, 13, maskShift - 9, 8, maskShift - 6, -1);
-        ctx.bezierCurveTo(maskShift - 4, -7, maskShift - 2, -17, maskShift + 3, -19);
+        // Mirror the blaze around the same turning centerline as the nose.
+        ctx.moveTo(maskShift, -17);
+        ctx.bezierCurveTo(maskShift + 4, -17, maskShift + 5.5, -14, maskShift + 5.5, -10);
+        ctx.bezierCurveTo(maskShift + 6, -3, maskShift + 7, 3, maskShift + 12, 7);
+        ctx.bezierCurveTo(maskShift + 18, 12, maskShift + 29, 13, maskShift + 37, 17);
+        ctx.bezierCurveTo(maskShift + 32, 36, maskShift - 32, 36, maskShift - 37, 17);
+        ctx.bezierCurveTo(maskShift - 29, 13, maskShift - 18, 12, maskShift - 12, 7);
+        ctx.bezierCurveTo(maskShift - 7, 3, maskShift - 6, -3, maskShift - 5.5, -10);
+        ctx.bezierCurveTo(maskShift - 5.5, -14, maskShift - 4, -17, maskShift, -17);
         ctx.closePath();
       } else {
         ctx.ellipse(maskShift, 22, 26, 15, 0, 0, Math.PI * 2);
@@ -9505,7 +9507,12 @@ export class KuroCatEngine {
     isSmear = false,
   ): void {
     // Keep dark-coat tuxedo shoulders cleanly outside the white chest bib
-    if (s.isDarkBase && s.bellyBibColor) {
+    const mode = (side === 'left' ? this.leftPaw : this.rightPaw).mode;
+    const deskReach = s.id === 'xiaoyuanbao' && (mode === 'mouse' || mode === 'poke') && !isSmear;
+    if (deskReach) {
+      sx += side === 'left' ? 4 : -4;
+      sy -= 8;
+    } else if (s.isDarkBase && s.bellyBibColor) {
       sx += side === 'left' ? -5 : 5;
     }
 
@@ -9519,14 +9526,14 @@ export class KuroCatEngine {
     const wristDist = Math.max(6, len - 8);
     const wx = sx + ux * wristDist;
     const wy = sy + uy * wristDist;
-    const rShoulder = s.isDarkBase && s.bellyBibColor ? 13.8 : 15.2;
+    const rShoulder = deskReach ? 17.2 : s.isDarkBase && s.bellyBibColor ? 13.8 : 15.2;
     const rWrist = 10.8;
     const pawRx = 14.8 * (1 + squash * 0.14);
     const pawRy = 12.0 * (1 - squash * 0.12);
 
     // Subtle organic plush kitten-arm bow (eliminates stiff straight-stick look!)
     const bowSide = side === 'left' ? -1 : 1;
-    const bowAmp = Math.min(7.5, len * 0.052);
+    const bowAmp = deskReach ? Math.min(13, len * 0.09) : Math.min(7.5, len * 0.052);
     const midX = (sx + wx) * 0.5 + bowSide * bowAmp * Math.abs(uy);
     const midY = (sy + wy) * 0.5 + bowAmp * 0.45 * Math.abs(ux);
 
@@ -9570,6 +9577,19 @@ export class KuroCatEngine {
       armGrad.addColorStop(0.45, colorWithAlpha(s.armColor, 0.0));
       armGrad.addColorStop(0.75, colorWithAlpha(s.armColor, 0.56));
       armGrad.addColorStop(1.0, colorWithAlpha(s.pawColor, 0.84));
+    } else if (deskReach) {
+      // Let the existing bib or flank show through the embedded shoulder.
+      // The coat becomes solid before the paw leaves the body's silhouette.
+      const cuff = side === 'left' ? 0.60 : 0.45;
+      const band = blendHex(s.armColor, s.stripeColor || s.furSecondaryColor, 0.6);
+      armGrad.addColorStop(0, colorWithAlpha(s.furColor, 0));
+      armGrad.addColorStop(0.09, colorWithAlpha(s.furColor, 0.12));
+      armGrad.addColorStop(0.22, colorWithAlpha(s.furColor, 0.85));
+      armGrad.addColorStop(0.30, s.armColor);
+      armGrad.addColorStop(cuff - 0.10, band);
+      armGrad.addColorStop(cuff - 0.04, s.armColor);
+      armGrad.addColorStop(cuff + 0.06, s.pawColor);
+      armGrad.addColorStop(1, s.pawColor);
     } else if (s.id === 'xiaoyuanbao') {
       this.paintYuanbaoSock(armGrad, s, side);
     } else if (calicoPatchTone) {
@@ -9603,6 +9623,17 @@ export class KuroCatEngine {
     ctx.fillStyle = armGrad;
     traceArmPath();
     ctx.fill();
+
+    if (deskReach && this.yuanbaoBib && s.bellyBibColor) {
+      ctx.save();
+      ctx.clip(this.yuanbaoBib);
+      const bibShade = ctx.createLinearGradient(sx, sy, px, py);
+      bibShade.addColorStop(0.14, s.bellyBibColor);
+      bibShade.addColorStop(0.44, colorWithAlpha(s.bellyBibColor, 0));
+      ctx.fillStyle = bibShade;
+      ctx.fill();
+      ctx.restore();
+    }
 
     // Custom arm spots
     const armPart = side === 'left' ? 'leftArm' : 'rightArm';

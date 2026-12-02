@@ -39,6 +39,23 @@ async function checkHandoverPoses() {
         throw new Error('Seated sock or the pale chest-to-foreleg transition is missing');
       }
     }
+
+    // Measure the crown and bridge against the pink nose in the front-facing frame.
+    const paleRun = (y) => {
+      const row = ctx.getImageData(476 - 260, y, 51, 1).data;
+      const xs = [];
+      for (let i = 0; i < 51; i++) {
+        if (row[4 * i + 1] > 170) xs.push(476 + i);
+      }
+      if (!xs.length) throw new Error('Missing seated nose blaze');
+      return { center: (xs[0] + xs[xs.length - 1]) / 2, width: xs.length };
+    };
+    const crown = paleRun(187);
+    const bridge = paleRun(202);
+    if ([crown, bridge].some(row => Math.abs(row.center - 501) > 1.5) ||
+        crown.width < 8 || crown.width > bridge.width - 2 || bridge.width < 14) {
+      throw new Error('Seated blaze must have a rounded crown centered over the nose');
+    }
   } finally {
     scene.dispose();
     flushHandoverWarmCache();
