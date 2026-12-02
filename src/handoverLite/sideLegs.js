@@ -37,7 +37,7 @@ function normal(a, b) {
 function limb(ctx, coat, hip, far, root, pad, cuff) {
   // A lifted pad rotates along the forearm. Planted pads stay flat on the desk.
   const reach = hip ? 0 : clamp((-pad.y - 25) / 105, 0, 1);
-  const end = { x: pad.x + 4 + 9 * reach, y: pad.y - 5 + 5 * reach };
+  const end = { x: pad.x + 5 + 19 * reach, y: pad.y - 18 + 18 * reach };
   const knee = joint(root, end, hip ? 93 : 96, hip ? 96 : 102, hip ? -1 : 1);
   const upper = normal(root, knee),
     lower = normal(knee, end),
@@ -73,13 +73,26 @@ function limb(ctx, coat, hip, far, root, pad, cuff) {
     innerShoulder = edge(root, upper, -r);
   ctx.bezierCurveTo(...along(shoulder, upper, 36), ...along(elbow, middle, -18), elbow.x, elbow.y);
   ctx.bezierCurveTo(...along(elbow, middle, 18), ...along(wrist, lower, -26), wrist.x, wrist.y);
-  // Carry the wrist directly into the toe and heel in the same painted path.
-  // A separate oval pad leaves a notch when an extended wrist rotates.
-  const toeX = pad.x - 22 * depth,
-    heelX = pad.x + 17 * depth;
-  ctx.bezierCurveTo(wrist.x - lower.y * 6, wrist.y + lower.x * 6, toeX, pad.y - 10 * depth, toeX, pad.y);
-  ctx.bezierCurveTo(toeX, pad.y + 14 * depth, heelX, pad.y + 15 * depth, heelX, pad.y + 2 * depth);
-  ctx.quadraticCurveTo(heelX, pad.y - 3 * depth, innerWrist.x, innerWrist.y);
+  // Roll the toe from a planted pad to a horizontal cap. Matching both
+  // wrist tangents keeps the silhouette smooth through intermediate angles.
+  const angle = (0.67 + 0.33 * reach) * Math.PI;
+  const dir = { x: Math.cos(angle), y: Math.sin(angle) };
+  const across = { x: -dir.y, y: dir.x };
+  const padRadius = (21 - 7 * reach) * depth;
+  const toe = { x: pad.x + dir.x * 16 * depth, y: pad.y + dir.y * 12 * depth };
+  const outer = edge(pad, across, padRadius),
+    inner = edge(pad, across, -padRadius);
+  const cap = 0.55 * padRadius;
+  ctx.bezierCurveTo(...along(wrist, lower, 10), ...along(outer, across, -7), outer.x, outer.y);
+  ctx.bezierCurveTo(...along(outer, across, 9), toe.x + across.x * cap, toe.y + across.y * cap, toe.x, toe.y);
+  ctx.bezierCurveTo(
+    toe.x - across.x * cap,
+    toe.y - across.y * cap,
+    ...along(inner, across, 9),
+    inner.x,
+    inner.y,
+  );
+  ctx.bezierCurveTo(...along(inner, across, -7), ...along(innerWrist, lower, 10), innerWrist.x, innerWrist.y);
   ctx.bezierCurveTo(
     ...along(innerWrist, lower, -26),
     ...along(innerElbow, middle, 18),
@@ -93,6 +106,18 @@ function limb(ctx, coat, hip, far, root, pad, cuff) {
     innerShoulder.y,
   );
   ctx.quadraticCurveTo(...along(root, upper, -r), shoulder.x, shoulder.y);
+  ctx.fill();
+  const shade = ctx.createLinearGradient(
+    end.x - lower.x * w,
+    end.y - lower.y * w,
+    end.x + lower.x * w,
+    end.y + lower.y * w,
+  );
+  shade.addColorStop(0, 'rgba(18,16,16,.12)');
+  shade.addColorStop(0.42, 'rgba(255,246,224,.07)');
+  shade.addColorStop(0.76, 'rgba(255,246,224,.03)');
+  shade.addColorStop(1, 'rgba(18,16,16,.12)');
+  ctx.fillStyle = shade;
   ctx.fill();
 }
 
@@ -123,6 +148,15 @@ function torso(ctx, id, shift, arch, paintExposure) {
   ctx.fillStyle = fur;
   ctx.fill();
   ctx.clip();
+  if (id === 'xiaoyuanbao' || id === 'tuxedo') {
+    // Broad shading rounds the flank at the same scale as the painted head.
+    const flank = ctx.createLinearGradient(0, back + 36, 38, -108);
+    flank.addColorStop(0, 'rgba(220,210,195,.045)');
+    flank.addColorStop(0.49, 'rgba(255,244,221,.015)');
+    flank.addColorStop(1, 'rgba(0,0,0,.20)');
+    ctx.fillStyle = flank;
+    ctx.fill();
+  }
   if (id === 'xiaoyuanbao' || id === 'orange-tabby') {
     for (let i = 0; i < 3; i++) {
       const x = 4 + i * 53;
@@ -152,7 +186,7 @@ function torso(ctx, id, shift, arch, paintExposure) {
     ctx.bezierCurveTo(-137 + shift, -246, -83 + shift, -258, -67 + shift, -230);
     ctx.bezierCurveTo(-69 + shift, -205, -99 + shift, -171, -96 + shift, -139);
     ctx.quadraticCurveTo(-108 + shift, -145, -119 + shift, -157);
-    ctx.lineTo(-130 + shift, -117);
+    ctx.quadraticCurveTo(-121 + shift, -139, -130 + shift, -117);
     ctx.lineTo(-215 + shift, -121);
     ctx.closePath();
     ctx.fill();
@@ -184,6 +218,11 @@ export function sideProfile(ctx, id, shift, feet, paintExposure, resident, arch)
   ctx.moveTo(133, -213);
   ctx.bezierCurveTo(240, -209, 201, tipY + 65, 246, tipY + 17);
   ctx.quadraticCurveTo(260, tipY - 4, 290, tipY);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,246,222,.035)';
+  ctx.lineWidth = 23;
+  ctx.stroke();
+  ctx.lineWidth = 12;
   ctx.stroke();
   ctx.restore();
   limb(ctx, coat, true, true, roots[0], feet[0], 0.59);
