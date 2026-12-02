@@ -1,0 +1,40 @@
+name: Upload verified Xiaoyuanbao release files
+on:
+  push:
+    branches: [distribution/xiaoyuanbao-1.0.0]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  upload:
+    if: github.repository == 'aos5/KuroCat'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: xiaoyuanbao-1.0.0
+      BUILD_SHA: 0f2f01241342b8cbd715c33fddaf309c43346ba5
+      EXE_SHA256: 17cf931b81b05fba7a089c5862ec49651a9834d0c7ae87c32b6a7e21847aa9b4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify source build and destination
+        run: |
+          set -eu
+          test "$(gh run view 46805254744 --json headSha,conclusion --jq '[.headSha,.conclusion]|join(" ")')" = "$BUILD_SHA success"
+          test "$(gh release view "$RELEASE_TAG" --json isDraft,targetCommitish --jq '[.isDraft,.targetCommitish]|join(" ")')" = "true $BUILD_SHA"
+      - uses: actions/download-artifact@v4
+        with:
+          name: KuroCat-Offline-Windows-x64
+          run-id: 46805254744
+          github-token: ${{ github.token }}
+          path: portable
+      - name: Verify executable and stage assets
+        run: |
+          set -eu
+          echo "$EXE_SHA256  portable/KuroCat.exe" | sha256sum -c
+          cp distribution/Xiaoyuanbao-notices.zip KuroCat-Xiaoyuanbao-Windows-x64.zip
+          cp README.md portable/
+          (cd portable && zip -9 ../KuroCat-Xiaoyuanbao-Windows-x64.zip KuroCat.exe README.md)
+          unzip -tq KuroCat-Xiaoyuanbao-Windows-x64.zip
+          gh release upload "$RELEASE_TAG" portable/KuroCat.exe KuroCat-Xiaoyuanbao-Windows-x64.zip
