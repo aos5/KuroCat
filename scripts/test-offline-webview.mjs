@@ -6,12 +6,20 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const endpoint = 'http://127.0.0.1:27439/json/list';
 let target;
+let discovery = 'No discovery response';
 for (let attempt = 0; attempt < 45 && !target; attempt++) {
-  const pages = await fetch(endpoint).then(r => r.json()).catch(() => []);
-  target = pages.find(page => page.type === 'page' && /^https?:\/\/tauri\.localhost\//.test(page.url));
+  try {
+    const response = await fetch(endpoint, { signal: AbortSignal.timeout(1500) });
+    const pages = await response.json();
+    discovery = JSON.stringify(pages.map(({type, url, title}) => ({type, url, title})));
+    target = pages.find(page => page.webSocketDebuggerUrl && ['tauri.localhost', 'localhost'].includes(URL.parse(page.url)?.hostname));
+  } catch (error) {
+    discovery = String(error.cause || error);
+  }
+  if (attempt === 0 || attempt === 8) console.log('WebView2 discovery:', discovery);
   if (!target) await delay(1000);
 }
-assert.ok(target, 'Packaged pet page must load in WebView2');
+assert.ok(target, `Packaged pet page must load in WebView2. Discovery: ${discovery}`);
 const socket = new WebSocket(target.webSocketDebuggerUrl);
 await once(socket, 'open');
 let sequence = 0;
