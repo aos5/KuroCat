@@ -20,17 +20,26 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify source build and destination
+        id: destination
         run: |
           set -eu
           test "$(gh run view 46805254744 --json headSha,conclusion --jq '[.headSha,.conclusion]|join(" ")')" = "$BUILD_SHA success"
-          test "$(gh release view "$RELEASE_TAG" --json isDraft,targetCommitish --jq '[.isDraft,.targetCommitish]|join(" ")')" = "true $BUILD_SHA"
+          test "$(gh release view "$RELEASE_TAG" --json targetCommitish --jq .targetCommitish)" = "$BUILD_SHA"
+          draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)
+          echo "draft=$draft" >> "$GITHUB_OUTPUT"
+          if [ "$draft" = false ]; then
+            curl -fsSL "https://github.com/$GH_REPO/releases/download/$RELEASE_TAG/KuroCat.exe" -o "$RUNNER_TEMP/KuroCat.exe"
+            echo "$EXE_SHA256  $RUNNER_TEMP/KuroCat.exe" | sha256sum -c
+          fi
       - uses: actions/download-artifact@v4
+        if: steps.destination.outputs.draft == 'true'
         with:
           name: KuroCat-Offline-Windows-x64
           run-id: 46805254744
           github-token: ${{ github.token }}
           path: portable
       - name: Verify executable and stage assets
+        if: steps.destination.outputs.draft == 'true'
         run: |
           set -eu
           echo "$EXE_SHA256  portable/KuroCat.exe" | sha256sum -c
@@ -38,4 +47,8 @@ jobs:
           cp README.md portable/
           (cd portable && zip -9 ../KuroCat-Xiaoyuanbao-Windows-x64.zip KuroCat.exe README.md)
           unzip -tq KuroCat-Xiaoyuanbao-Windows-x64.zip
-          gh release upload "$RELEASE_TAG" portable/KuroCat.exe KuroCat-Xiaoyuanbao-Windows-x64.zip
+          for asset in portable/KuroCat.exe KuroCat-Xiaoyuanbao-Windows-x64.zip; do
+            if ! gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | grep -Fxq "${asset##*/}"; then
+              gh release upload "$RELEASE_TAG" "$asset"
+            fi
+          done
